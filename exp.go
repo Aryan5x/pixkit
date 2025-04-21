@@ -1,8 +1,15 @@
+// main.go
+//
+// Show any PNG/JPEG crisply inside the terminal using Kitty graphics protocol.
+// Usage:  go run main.go path/to/image.png
 package main
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"image"
+	"image/png"
 	_ "image/jpeg"
 	_ "image/png"
 	"log"
@@ -10,43 +17,77 @@ import (
 	"os"
 
 	"github.com/gdamore/tcell/v2"
-	"golang.org/x/image/draw"
 )
 
+// ImageRenderer handles sizing, drawing, and hit‑testing.
 type ImageRenderer struct {
-	img         image.Image
-	resized     *image.RGBA
-	screen      tcell.Screen
-	termWidth   int
-	termHeight  int    // full terminal height
-	offsetX     int    // X offset to center the image
-	offsetY     int    // Y offset to center the image (cell rows)
-	scaleFactor float64
+	img                        image.Image
+	screen                     tcell.Screen
+	termWidth, termHeight      int
+	usableHeight               int // rows below the menu (row 0)
+	cellsW, cellsH             int // image footprint in cell units
+	offsetXCells, offsetYCells int // top‑left corner of the image in cell units
+	scaleFactor                float64
 }
 
-func NewImageRenderer(imagePath string) (*ImageRenderer, error) {
-	f, err := os.Open(imagePath)
+func NewImageRenderer(path string) (*ImageRenderer, error) {
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+
 	img, _, err := image.Decode(f)
 	if err != nil {
 		return nil, err
 	}
 
-	s, err := tcell.NewScreen()
+	scr, err := tcell.NewScreen()
 	if err != nil {
 		return nil, err
 	}
-	if err = s.Init(); err != nil {
+	if err := scr.Init(); err != nil {
 		return nil, err
 	}
-	s.EnableMouse()
-	return &ImageRenderer{img: img, screen: s}, nil
+	scr.EnableMouse()
+
+	return &ImageRenderer{img: img, screen: scr}, nil
 }
 
-// DrawMenu paints a static File/Edit menu on row 0
+// drawKittyImageFit streams the *full‑resolution* PNG and lets Kitty scale
+// it to cellsX×cellsY cells starting at (row, col) (1‑based).
+func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int) error {
+	// Move cursor to anchor cell
+	fmt.Printf("\x1b[%d;%dH", row, col)
+
+	// Encode PNG
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return err
+	}
+	data := buf.Bytes()
+
+	const chunk = 4096
+	for off := 0; off < len(data); off += chunk {
+		end := off + chunk
+		if end > len(data) {
+			end = len(data)
+		}
+		b64 := base64.StdEncoding.EncodeToString(data[off:end])
+		more := 1
+		if end == len(data) {
+			more = 0
+		}
+		if off == 0 {
+			// First chunk includes geometry.
+			fmt.Printf("\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, b64)
+		} else {
+			fmt.Printf("\x1b_Gm=%d;%s\x1b\\", more, b64)
+		}
+	}
+	return nil
+}
+
 func (ir *ImageRenderer) DrawMenu() {
 	style := tcell.StyleDefault.Background(tcell.ColorBlue).Foreground(tcell.ColorWhite)
 	items := []string{"File", "Edit"}
@@ -56,116 +97,86 @@ func (ir *ImageRenderer) DrawMenu() {
 			ir.screen.SetContent(x, 0, r, nil, style)
 			x++
 		}
-		// space between menu items
 		ir.screen.SetContent(x, 0, ' ', nil, style)
 		x++
 	}
-	// fill the rest of the top row
 	for ; x < ir.termWidth; x++ {
 		ir.screen.SetContent(x, 0, ' ', nil, style)
 	}
 }
 
-// Resize recomputes resizing & centering, reserving row 0 for the menu
 func (ir *ImageRenderer) Resize() {
-    // get current terminal size
-    ir.termWidth, ir.termHeight = ir.screen.Size()
+	ir.termWidth, ir.termHeight = ir.screen.Size()
+	ir.usableHeight = ir.termHeight - 1 // reserve row 0 for menu
 
-    // original image dimensions
-    imgW := ir.img.Bounds().Dx()
-    imgH := ir.img.Bounds().Dy()
+	iw, ih := ir.img.Bounds().Dx(), ir.img.Bounds().Dy()
 
-    // compute scale but never upsample: cap at 1.0
-    wRatio := float64(ir.termWidth) / float64(imgW)
-    hRatio := float64(ir.termHeight*2) / float64(imgH)
-    scale := math.Min(wRatio, hRatio)
-    if scale > 1.0 {
-        scale = 1.0
-    }
-    ir.scaleFactor = scale
+	wScale := float64(ir.termWidth) / float64(iw)
+	hScale := float64(ir.usableHeight) / float64(ih)
+	ir.scaleFactor = math.Min(wScale, hScale)
+	if ir.scaleFactor > 1.0 {
+		ir.scaleFactor = 1.0 // never upscale in terminal
+	}
+	ir.cellsW = int(math.Round(float64(iw) * ir.scaleFactor))
+	if ir.cellsW < 1 {
+		ir.cellsW = 1
+	}
+	ir.cellsH = int(math.Round(float64(ih) * ir.scaleFactor))
+	if ir.cellsH < 1 {
+		ir.cellsH = 1
+	}
 
-    // target dimensions in cells
-    tgtW := int(float64(imgW) * ir.scaleFactor)
-    tgtH := int(float64(imgH) * ir.scaleFactor)
-
-    // center offsets (cell coordinates)
-    ir.offsetX = (ir.termWidth - tgtW) / 2
-    ir.offsetY = ((ir.termHeight*2 - tgtH) / 2) / 2
-
-    // allocate and resample image at the computed size
-    ir.resized = image.NewRGBA(image.Rect(0, 0, tgtW, tgtH))
-    draw.CatmullRom.Scale(
-        ir.resized,
-        ir.resized.Bounds(),
-        ir.img,
-        ir.img.Bounds(),
-        draw.Over,
-        nil,
-    )
+	ir.offsetXCells = (ir.termWidth - ir.cellsW) / 2
+	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2 // +1 skips menu row
 }
 
 func (ir *ImageRenderer) Draw() {
 	ir.screen.Clear()
-
-	// 1. menu bar
 	ir.DrawMenu()
 
-	// 2. image
-	for y := 0; y < ir.termHeight; y++ {
-		for x := 0; x < ir.termWidth; x++ {
-			tx := x - ir.offsetX
-			ty := y*2 - (ir.offsetY * 2)
-			if tx < 0 || ty < 0 || tx >= ir.resized.Bounds().Dx() || ty+1 >= ir.resized.Bounds().Dy() {
-				continue
-			}
-			upper := ir.resized.At(tx, ty)
-			lower := ir.resized.At(tx, ty+1)
-			ur, ug, ub, _ := upper.RGBA()
-			lr, lg, lb, _ := lower.RGBA()
-			bg := tcell.NewRGBColor(int32(ur>>8), int32(ug>>8), int32(ub>>8))
-			fg := tcell.NewRGBColor(int32(lr>>8), int32(lg>>8), int32(lb>>8))
-			style := tcell.StyleDefault.Background(bg).Foreground(fg)
-			ir.screen.SetContent(x, y, '▄', nil, style)
-		}
-	}
-
-	// 3. workspace border around the image
-	x0, y0 := ir.offsetX, ir.offsetY
-	w := ir.resized.Bounds().Dx()
-	h := ir.resized.Bounds().Dy() / 2
+	// Draw border
+	bx, by := ir.offsetXCells, ir.offsetYCells
+	bw, bh := ir.cellsW, ir.cellsH
 	border := tcell.StyleDefault.Foreground(tcell.ColorWhite)
-	// corners
-	ir.screen.SetContent(x0, y0, '+', nil, border)
-	ir.screen.SetContent(x0+w-1, y0, '+', nil, border)
-	ir.screen.SetContent(x0, y0+h-1, '+', nil, border)
-	ir.screen.SetContent(x0+w-1, y0+h-1, '+', nil, border)
-	// top/bottom edges
-	for cx := x0 + 1; cx < x0+w-1; cx++ {
-		ir.screen.SetContent(cx, y0, '-', nil, border)
-		ir.screen.SetContent(cx, y0+h-1, '-', nil, border)
-	}
-	// side edges
-	for ry := y0 + 1; ry < y0+h-1; ry++ {
-		ir.screen.SetContent(x0, ry, '|', nil, border)
-		ir.screen.SetContent(x0+w-1, ry, '|', nil, border)
-	}
 
+	// Corners
+	ir.screen.SetContent(bx, by, '+', nil, border)
+	ir.screen.SetContent(bx+bw-1, by, '+', nil, border)
+	ir.screen.SetContent(bx, by+bh-1, '+', nil, border)
+	ir.screen.SetContent(bx+bw-1, by+bh-1, '+', nil, border)
+	// Edges
+	for cx := bx + 1; cx < bx+bw-1; cx++ {
+		ir.screen.SetContent(cx, by, '-', nil, border)
+		ir.screen.SetContent(cx, by+bh-1, '-', nil, border)
+	}
+	for ry := by + 1; ry < by+bh-1; ry++ {
+		ir.screen.SetContent(bx, ry, '|', nil, border)
+		ir.screen.SetContent(bx+bw-1, ry, '|', nil, border)
+	}
 	ir.screen.Show()
+
+	// Paint the image
+	if err := drawKittyImageFit(ir.img, by, bx, ir.cellsW, ir.cellsH); err != nil {
+		log.Printf("kitty draw error: %v", err)
+	}
 }
 
-// MapToImage returns the original image pixel under a cell (x,y)
-func (ir *ImageRenderer) MapToImage(x, y int) (imgX, imgY int) {
-	tx := x - ir.offsetX
-	ty := y*2 - (ir.offsetY * 2)
-	if tx < 0 || ty < 0 {
+// MapToImage converts a mouse position in cells to source‑image pixels.
+func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
+	if yCell < ir.offsetYCells || yCell >= ir.offsetYCells+ir.cellsH ||
+		xCell < ir.offsetXCells || xCell >= ir.offsetXCells+ir.cellsW {
+		return -1, -1 // outside displayed image
+	}
+
+	relX := xCell - ir.offsetXCells
+	relY := yCell - ir.offsetYCells
+	ix := int(float64(relX) / ir.scaleFactor)
+	iy := int(float64(relY) / ir.scaleFactor)
+
+	if ix >= ir.img.Bounds().Dx() || iy >= ir.img.Bounds().Dy() {
 		return -1, -1
 	}
-	imgX = int(float64(tx) / ir.scaleFactor)
-	imgY = int(float64(ty) / ir.scaleFactor)
-	if imgX >= ir.img.Bounds().Dx() || imgY >= ir.img.Bounds().Dy() {
-		return -1, -1
-	}
-	return
+	return ix, iy
 }
 
 func main() {
@@ -190,21 +201,18 @@ func main() {
 
 		case *tcell.EventMouse:
 			x, y := tev.Position()
-			imgX, imgY := ir.MapToImage(x, y)
+			ix, iy := ir.MapToImage(x, y)
 
-			// status line at bottom
+			// clear status line (last row)
 			w, h := ir.termWidth, ir.termHeight-1
-			statusStyle := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorBlack)
+			style := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorBlack)
 			for col := 0; col < w; col++ {
-				ir.screen.SetContent(col, h, ' ', nil, statusStyle)
+				ir.screen.SetContent(col, h, ' ', nil, style)
 			}
-
+			// write pointer info
 			var msg string
-			if imgX >= 0 && imgY >= 0 {
-				msg = fmt.Sprintf("Pointer over image: (%d, %d)", imgX, imgY)
-				if tev.Buttons()&tcell.Button1 != 0 {
-					log.Printf("Clicked at image pixel (%d, %d)\n", imgX, imgY)
-				}
+			if ix >= 0 && iy >= 0 {
+				msg = fmt.Sprintf("Pointer over image: (%d, %d)", ix, iy)
 			} else {
 				msg = "Pointer outside image"
 			}
@@ -212,7 +220,7 @@ func main() {
 				if i >= w {
 					break
 				}
-				ir.screen.SetContent(i, h, r, nil, statusStyle)
+				ir.screen.SetContent(i, h, r, nil, style)
 			}
 			ir.screen.Show()
 
@@ -223,5 +231,4 @@ func main() {
 		}
 	}
 }
-
 
