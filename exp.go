@@ -1,5 +1,5 @@
 
-package main
+package tui
 
 import (
 	"bytes"
@@ -204,11 +204,8 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
  *  main                                                            *
  * ---------------------------------------------------------------- */
 
-func main() {
-	if len(os.Args) < 2 {
-		log.Fatal("Usage: go run main.go <path/to/image>")
-	}
-	ir, err := NewImageRenderer(os.Args[1])
+func render(args []string) {
+	ir, err := NewImageRenderer(args[1])
 	if err != nil {
 		log.Fatal(err)
 	}
