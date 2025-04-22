@@ -1,10 +1,4 @@
-// main.go
-//
-// Display any PNG/JPEG inside kitty.  Large pictures are *shrunk* to fit,
-// but if the picture is already smaller than the available space it is
-// shown at its **original pixel size**—no up‑scaling and no stretching.
-//
-// Usage:  go run main.go path/to/image.png
+
 package main
 
 import (
@@ -112,6 +106,16 @@ func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int, scaleDown 
 	return nil
 }
 
+// clearKittyImageAt removes the previously drawn image at the given cell.
+func clearKittyImageAt(row, col int) {
+	// Move cursor to anchor position
+	fmt.Printf("\x1b[%d;%dH", row, col)
+
+	// Delete image anchored at cursor (a=d means delete at anchor)
+	fmt.Print("\x1b_Ga=d,d=a\x1b\\")
+}
+
+
 /* ---------------------------------------------------------------- *
  *  Layout helpers                                                  *
  * ---------------------------------------------------------------- */
@@ -133,51 +137,6 @@ func (ir *ImageRenderer) DrawMenu() {
 	}
 }
 
-// Resize recalculates how many terminal cells the picture will occupy.
-// It never *up‑scales* the picture; if the original fits, it is shown
-// at native resolution.
-// func (ir *ImageRenderer) Resize() {
-// 	ir.termWidth, ir.termHeight = ir.screen.Size()
-// 	ir.usableHeight = ir.termHeight - 1 // leave row 0 for the menu
-// 
-// 	iw, ih := ir.img.Bounds().Dx(), ir.img.Bounds().Dy()
-// 
-// 	// Will we need to shrink?
-// 	needShrinkH := ih > ir.usableHeight
-// 	needShrinkW := iw > ir.termWidth
-// 
-// 	if needShrinkH || needShrinkW {
-// 		// Shrink to fit, preserving aspect ratio (c= / r= path)
-// 		wScale := float64(ir.termWidth) / float64(iw)
-// 		hScale := float64(ir.usableHeight) / float64(ih)
-// 		ir.scaleFactor = math.Min(wScale, hScale)
-// 
-// 		ir.cellsW = int(math.Round(float64(iw) * ir.scaleFactor))
-// 		if ir.cellsW < 1 {
-// 			ir.cellsW = 1
-// 		}
-// 		ir.cellsH = int(math.Round(float64(ih) * ir.scaleFactor))
-// 		if ir.cellsH < 1 {
-// 			ir.cellsH = 1
-// 		}
-// 	} else {
-// 		// No scaling: draw at original pixel size (no c/r path).
-// 		// We still need *some* cell footprint for borders & hit testing.
-// 		ir.scaleFactor = 1.0
-// 		ir.cellsW = iw
-// 		if ir.cellsW > ir.termWidth {
-// 			ir.cellsW = ir.termWidth
-// 		}
-// 		ir.cellsH = ih
-// 		if ir.cellsH > ir.usableHeight {
-// 			ir.cellsH = ir.usableHeight
-// 		}
-// 	}
-// 
-// 	ir.offsetXCells = (ir.termWidth - ir.cellsW) / 2
-// 	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2 // +1 skips menu row
-// }
-//
 func (ir *ImageRenderer) Resize() {
 	ir.termWidth, ir.termHeight = ir.screen.Size()
 	ir.usableHeight = ir.termHeight - 1
@@ -215,23 +174,6 @@ func (ir *ImageRenderer) Draw() {
 
 	// Border
 	bx, by := ir.offsetXCells, ir.offsetYCells
-	bw, bh := ir.cellsW, ir.cellsH
-	borderStyle := tcell.StyleDefault.Foreground(tcell.ColorWhite)
-
-	ir.screen.SetContent(bx, by, '+', nil, borderStyle)
-	ir.screen.SetContent(bx+bw-1, by, '+', nil, borderStyle)
-	ir.screen.SetContent(bx, by+bh-1, '+', nil, borderStyle)
-	ir.screen.SetContent(bx+bw-1, by+bh-1, '+', nil, borderStyle)
-
-	for x := bx + 1; x < bx+bw-1; x++ {
-		ir.screen.SetContent(x, by, '-', nil, borderStyle)
-		ir.screen.SetContent(x, by+bh-1, '-', nil, borderStyle)
-	}
-	for y := by + 1; y < by+bh-1; y++ {
-		ir.screen.SetContent(bx, y, '|', nil, borderStyle)
-		ir.screen.SetContent(bx+bw-1, y, '|', nil, borderStyle)
-	}
-	ir.screen.Show()
 
 	// Draw the image (shrink if scaleFactor<1, else full‑res)
 	scaleDown := ir.scaleFactor < 1.0
@@ -279,10 +221,14 @@ func main() {
 		ev := ir.screen.PollEvent()
 		switch tev := ev.(type) {
 		case *tcell.EventResize:
+			clearKittyImageAt(ir.offsetXCells,ir.offsetYCells)
+			ir.screen.Clear()
 			ir.Resize()
 			ir.Draw()
+			ir.screen.Show()
 
 		case *tcell.EventMouse:
+
 			x, y := tev.Position()
 			ix, iy := ir.MapToImage(x, y)
 
@@ -297,7 +243,7 @@ func main() {
 			if ix >= 0 && iy >= 0 {
 				msg = fmt.Sprintf("Pointer over image: (%d, %d)", ix, iy)
 			} else {
-				msg = "Pointer outside image"
+				msg = fmt.Sprintf("Pointer outside image: (%d, %d)", x, y)
 			}
 			for i, r := range msg {
 				if i >= w {
