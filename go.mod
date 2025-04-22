@@ -2,9 +2,11 @@ module github.com/Karvy-Singh/pixkit.git
 
 go 1.24.1
 
+replace github.com/Karvy-Singh/pixkit => ./
+
 require (
+	github.com/Karvy-Singh/pixkit v0.0.0-00010101000000-000000000000
 	github.com/gdamore/tcell/v2 v2.8.1
-	golang.org/x/image v0.26.0
 )
 
 require (

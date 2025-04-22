@@ -205,7 +205,7 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
  *  main                                                            *
  * ---------------------------------------------------------------- */
 
-func render(args []string) {
+func Render(args []string) {
 	ir, err := NewImageRenderer(args[1])
 	if err != nil {
 		log.Fatal(err)
