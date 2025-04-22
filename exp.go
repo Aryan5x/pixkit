@@ -1,6 +1,9 @@
 // main.go
 //
-// Show any PNG/JPEG crisply inside the terminal using Kitty graphics protocol.
+// Display any PNG/JPEG inside kitty.  Large pictures are *shrunk* to fit,
+// but if the picture is already smaller than the available space it is
+// shown at its **original pixel size**—no up‑scaling and no stretching.
+//
 // Usage:  go run main.go path/to/image.png
 package main
 
@@ -19,16 +22,27 @@ import (
 	"github.com/gdamore/tcell/v2"
 )
 
-// ImageRenderer handles sizing, drawing, and hit‑testing.
+const cellW = 10 // pixels
+const cellH = 20 // pixels
+
+
+/* ---------------------------------------------------------------- *
+ *  ImageRenderer                                                   *
+ * ---------------------------------------------------------------- */
+
 type ImageRenderer struct {
 	img                        image.Image
 	screen                     tcell.Screen
-	termWidth, termHeight      int
-	usableHeight               int // rows below the menu (row 0)
-	cellsW, cellsH             int // image footprint in cell units
-	offsetXCells, offsetYCells int // top‑left corner of the image in cell units
+	termWidth, termHeight      int // in cells
+	usableHeight               int // rows below the menu
+	cellsW, cellsH             int // image footprint in cells
+	offsetXCells, offsetYCells int // top‑left corner of the image
 	scaleFactor                float64
 }
+
+/* ---------------------------------------------------------------- *
+ *  Construction                                                    *
+ * ---------------------------------------------------------------- */
 
 func NewImageRenderer(path string) (*ImageRenderer, error) {
 	f, err := os.Open(path)
@@ -54,13 +68,18 @@ func NewImageRenderer(path string) (*ImageRenderer, error) {
 	return &ImageRenderer{img: img, screen: scr}, nil
 }
 
-// drawKittyImageFit streams the *full‑resolution* PNG and lets Kitty scale
-// it to cellsX×cellsY cells starting at (row, col) (1‑based).
-func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int) error {
-	// Move cursor to anchor cell
+/* ---------------------------------------------------------------- *
+ *  Kitty graphics helper                                           *
+ * ---------------------------------------------------------------- */
+
+// drawKittyImageFit streams the image to kitty.  If scaleDown==true the
+// picture is shrunk to cellsX×cellsY cells (c=…/r=…).  Otherwise it is
+// drawn at its full pixel resolution (no c/r parameters).
+func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int, scaleDown bool) error {
+	// Move cursor to anchor cell (1‑based)
 	fmt.Printf("\x1b[%d;%dH", row, col)
 
-	// Encode PNG
+	// Encode the PNG
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
 		return err
@@ -78,15 +97,24 @@ func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int) error {
 		if end == len(data) {
 			more = 0
 		}
+
+		// First chunk carries geometry (if any)
 		if off == 0 {
-			// First chunk includes geometry.
-			fmt.Printf("\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, b64)
+			if scaleDown {
+				fmt.Printf("\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, b64)
+			} else {
+				fmt.Printf("\x1b_Ga=T,f=100,m=%d;%s\x1b\\", more, b64)
+			}
 		} else {
 			fmt.Printf("\x1b_Gm=%d;%s\x1b\\", more, b64)
 		}
 	}
 	return nil
 }
+
+/* ---------------------------------------------------------------- *
+ *  Layout helpers                                                  *
+ * ---------------------------------------------------------------- */
 
 func (ir *ImageRenderer) DrawMenu() {
 	style := tcell.StyleDefault.Background(tcell.ColorBlue).Foreground(tcell.ColorWhite)
@@ -105,67 +133,118 @@ func (ir *ImageRenderer) DrawMenu() {
 	}
 }
 
+// Resize recalculates how many terminal cells the picture will occupy.
+// It never *up‑scales* the picture; if the original fits, it is shown
+// at native resolution.
+// func (ir *ImageRenderer) Resize() {
+// 	ir.termWidth, ir.termHeight = ir.screen.Size()
+// 	ir.usableHeight = ir.termHeight - 1 // leave row 0 for the menu
+// 
+// 	iw, ih := ir.img.Bounds().Dx(), ir.img.Bounds().Dy()
+// 
+// 	// Will we need to shrink?
+// 	needShrinkH := ih > ir.usableHeight
+// 	needShrinkW := iw > ir.termWidth
+// 
+// 	if needShrinkH || needShrinkW {
+// 		// Shrink to fit, preserving aspect ratio (c= / r= path)
+// 		wScale := float64(ir.termWidth) / float64(iw)
+// 		hScale := float64(ir.usableHeight) / float64(ih)
+// 		ir.scaleFactor = math.Min(wScale, hScale)
+// 
+// 		ir.cellsW = int(math.Round(float64(iw) * ir.scaleFactor))
+// 		if ir.cellsW < 1 {
+// 			ir.cellsW = 1
+// 		}
+// 		ir.cellsH = int(math.Round(float64(ih) * ir.scaleFactor))
+// 		if ir.cellsH < 1 {
+// 			ir.cellsH = 1
+// 		}
+// 	} else {
+// 		// No scaling: draw at original pixel size (no c/r path).
+// 		// We still need *some* cell footprint for borders & hit testing.
+// 		ir.scaleFactor = 1.0
+// 		ir.cellsW = iw
+// 		if ir.cellsW > ir.termWidth {
+// 			ir.cellsW = ir.termWidth
+// 		}
+// 		ir.cellsH = ih
+// 		if ir.cellsH > ir.usableHeight {
+// 			ir.cellsH = ir.usableHeight
+// 		}
+// 	}
+// 
+// 	ir.offsetXCells = (ir.termWidth - ir.cellsW) / 2
+// 	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2 // +1 skips menu row
+// }
+//
 func (ir *ImageRenderer) Resize() {
 	ir.termWidth, ir.termHeight = ir.screen.Size()
-	ir.usableHeight = ir.termHeight - 1 // reserve row 0 for menu
+	ir.usableHeight = ir.termHeight - 1
 
 	iw, ih := ir.img.Bounds().Dx(), ir.img.Bounds().Dy()
 
-	wScale := float64(ir.termWidth) / float64(iw)
-	hScale := float64(ir.usableHeight) / float64(ih)
-	ir.scaleFactor = math.Min(wScale, hScale)
-	if ir.scaleFactor > 1.0 {
-		ir.scaleFactor = 1.0 // never upscale in terminal
-	}
-	ir.cellsW = int(math.Round(float64(iw) * ir.scaleFactor))
-	if ir.cellsW < 1 {
-		ir.cellsW = 1
-	}
-	ir.cellsH = int(math.Round(float64(ih) * ir.scaleFactor))
-	if ir.cellsH < 1 {
-		ir.cellsH = 1
+	// Estimate how many terminal cells we'd need to fit image natively
+	nativeCellsW := iw / cellW
+	nativeCellsH := ih / cellH
+
+	// Fit to screen if too big
+	if nativeCellsW > ir.termWidth || nativeCellsH > ir.usableHeight {
+		wRatio := float64(ir.termWidth*cellW) / float64(iw)
+		hRatio := float64(ir.usableHeight*cellH) / float64(ih)
+		scale := math.Min(wRatio, hRatio)
+
+		ir.scaleFactor = scale
+		ir.cellsW = int(float64(iw) * scale / float64(cellW))
+		ir.cellsH = int(float64(ih) * scale / float64(cellH))
+	} else {
+		// Use native pixel size → translated to cell count
+		ir.scaleFactor = 1.0
+		ir.cellsW = nativeCellsW
+		ir.cellsH = nativeCellsH
 	}
 
 	ir.offsetXCells = (ir.termWidth - ir.cellsW) / 2
-	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2 // +1 skips menu row
+	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2
 }
+
 
 func (ir *ImageRenderer) Draw() {
 	ir.screen.Clear()
 	ir.DrawMenu()
 
-	// Draw border
+	// Border
 	bx, by := ir.offsetXCells, ir.offsetYCells
 	bw, bh := ir.cellsW, ir.cellsH
-	border := tcell.StyleDefault.Foreground(tcell.ColorWhite)
+	borderStyle := tcell.StyleDefault.Foreground(tcell.ColorWhite)
 
-	// Corners
-	ir.screen.SetContent(bx, by, '+', nil, border)
-	ir.screen.SetContent(bx+bw-1, by, '+', nil, border)
-	ir.screen.SetContent(bx, by+bh-1, '+', nil, border)
-	ir.screen.SetContent(bx+bw-1, by+bh-1, '+', nil, border)
-	// Edges
-	for cx := bx + 1; cx < bx+bw-1; cx++ {
-		ir.screen.SetContent(cx, by, '-', nil, border)
-		ir.screen.SetContent(cx, by+bh-1, '-', nil, border)
+	ir.screen.SetContent(bx, by, '+', nil, borderStyle)
+	ir.screen.SetContent(bx+bw-1, by, '+', nil, borderStyle)
+	ir.screen.SetContent(bx, by+bh-1, '+', nil, borderStyle)
+	ir.screen.SetContent(bx+bw-1, by+bh-1, '+', nil, borderStyle)
+
+	for x := bx + 1; x < bx+bw-1; x++ {
+		ir.screen.SetContent(x, by, '-', nil, borderStyle)
+		ir.screen.SetContent(x, by+bh-1, '-', nil, borderStyle)
 	}
-	for ry := by + 1; ry < by+bh-1; ry++ {
-		ir.screen.SetContent(bx, ry, '|', nil, border)
-		ir.screen.SetContent(bx+bw-1, ry, '|', nil, border)
+	for y := by + 1; y < by+bh-1; y++ {
+		ir.screen.SetContent(bx, y, '|', nil, borderStyle)
+		ir.screen.SetContent(bx+bw-1, y, '|', nil, borderStyle)
 	}
 	ir.screen.Show()
 
-	// Paint the image
-	if err := drawKittyImageFit(ir.img, by, bx, ir.cellsW, ir.cellsH); err != nil {
+	// Draw the image (shrink if scaleFactor<1, else full‑res)
+	scaleDown := ir.scaleFactor < 1.0
+	if err := drawKittyImageFit(ir.img, by, bx, ir.cellsW, ir.cellsH, scaleDown); err != nil {
 		log.Printf("kitty draw error: %v", err)
 	}
 }
 
-// MapToImage converts a mouse position in cells to source‑image pixels.
+// MapToImage converts a mouse position (cell coords) to source‑image pixels.
 func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 	if yCell < ir.offsetYCells || yCell >= ir.offsetYCells+ir.cellsH ||
 		xCell < ir.offsetXCells || xCell >= ir.offsetXCells+ir.cellsW {
-		return -1, -1 // outside displayed image
+		return -1, -1
 	}
 
 	relX := xCell - ir.offsetXCells
@@ -178,6 +257,10 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 	}
 	return ix, iy
 }
+
+/* ---------------------------------------------------------------- *
+ *  main                                                            *
+ * ---------------------------------------------------------------- */
 
 func main() {
 	if len(os.Args) < 2 {
@@ -203,13 +286,13 @@ func main() {
 			x, y := tev.Position()
 			ix, iy := ir.MapToImage(x, y)
 
-			// clear status line (last row)
+			// Clear status line
 			w, h := ir.termWidth, ir.termHeight-1
 			style := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorBlack)
 			for col := 0; col < w; col++ {
 				ir.screen.SetContent(col, h, ' ', nil, style)
 			}
-			// write pointer info
+			// Print pointer info
 			var msg string
 			if ix >= 0 && iy >= 0 {
 				msg = fmt.Sprintf("Pointer over image: (%d, %d)", ix, iy)
