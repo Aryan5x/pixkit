@@ -210,7 +210,7 @@ func Render(args []string) {
 			if ev.Buttons() == tcell.Button1 {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
-						w.OnClick()
+						w.OnClick(x,y)
 					}
 				}
 			}

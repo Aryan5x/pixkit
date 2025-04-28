@@ -1,14 +1,13 @@
-package main
+package brightness
 
 import (
     "fmt"
-    "github.com/gdamore/tcell/v2"
 		"github.com/Karvy-Singh/pixkit/tools"
-    "log"
 		
 )
 
-tool := &tools.Tool{
+func init() {
+    tools.RegisterTool(&tools.Tool{
     Runes: []rune{'A', 'B', 'C', 'D'},
     OnClickFuncs: []func(){
         func() { fmt.Println("Clicked A") },
@@ -16,10 +15,7 @@ tool := &tools.Tool{
         nil, // C has no function
         func() { fmt.Println("Clicked D") },
     },
-}
-
-func init() {
-    tools.RegisterTool(tool)
+})
 }
 
 

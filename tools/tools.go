@@ -7,7 +7,7 @@ import (
 type Widget interface {
     Draw(s tcell.Screen)        
 		Contains(x, y int) bool     
-		OnClick()  
+		OnClick(x, y int) 
 	}
 
 var Widgets []Widget
