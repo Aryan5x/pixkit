@@ -12,26 +12,38 @@ type Widget interface {
 
 var Widgets []Widget
 
-type Icon struct {
+func RegisterTool(w Widget) {
+    Widgets = append(Widgets, w)
+}
+
+type Tool struct {
     X, Y int
     Width, Height int
-    Rune rune
-    OnClickFunc func()
+    Runes []rune
+    OnClickFuncs []func()
 }
 
-func (i *Icon) Draw(s tcell.Screen) {
+func (t *Tool) Draw(s tcell.Screen) {
     style := tcell.StyleDefault
-    s.SetContent(i.X+1, i.Y, i.Rune, nil, style) 
+    for idx, r := range t.Runes {
+        s.SetContent(t.X+idx, t.Y, r, nil, style)
+    }
 }
 
-func (i *Icon) Contains(x, y int) bool {
-    return x >= i.X && x < i.X+i.Width &&
-           y >= i.Y && y < i.Y+i.Height
+func (t *Tool) Contains(x, y int) bool {
+    return x >= t.X && x < t.X+t.Width &&
+           y >= t.Y && y < t.Y+t.Height
 }
 
-func (i *Icon) OnClick() {
-    if i.OnClickFunc != nil {
-        i.OnClickFunc()
+func (t *Tool) OnClick(x, y int) {
+    if !t.Contains(x, y) {
+        return
+    }
+    idx := x - t.X
+    if idx >= 0 && idx < len(t.OnClickFuncs) {
+        if t.OnClickFuncs[idx] != nil {
+            t.OnClickFuncs[idx]()
+        }
     }
 }
 

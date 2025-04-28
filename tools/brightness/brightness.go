@@ -8,17 +8,19 @@ import (
 		
 )
 
-tools.Widgets = append(tools.Widgets, &tools.Icon{
-		Rune: 'A',
-		OnClickFunc: func() { fmt.Println("A clicked!") },
-})
-tools.Widgets = append(tools.Widgets, &tools.Icon{
-		Rune: 'B',
-		OnClickFunc: func() { fmt.Println("B clicked!") },
-})
-tools.Widgets = append(tools.Widgets, &tools.Icon{
-		Rune: 'C',
-		OnClickFunc: func() { fmt.Println("C clicked!") },
-})
+tool := &tools.Tool{
+    Runes: []rune{'A', 'B', 'C', 'D'},
+    OnClickFuncs: []func(){
+        func() { fmt.Println("Clicked A") },
+        func() { fmt.Println("Clicked B") },
+        nil, // C has no function
+        func() { fmt.Println("Clicked D") },
+    },
+}
+
+func init() {
+    tools.RegisterTool(tool)
+}
+
 
 
