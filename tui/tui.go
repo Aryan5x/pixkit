@@ -1,6 +1,3 @@
-
-
-// tui.go
 package tui
 
 import (
@@ -17,26 +14,23 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/Karvy-Singh/pixkit/tools"
+	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
 )
 
 const (
-	cellW = 10 // pixels per terminal cell horizontally
-	cellH = 20 // pixels per terminal cell vertically
-)
+	cellW = 10 
+	cellH = 20 )
 
-// ImageRenderer handles displaying an image in the terminal and
-// drawing/processing any clickable widgets.
 type ImageRenderer struct {
 	img                        image.Image
 	screen                     tcell.Screen
-	termWidth, termHeight      int // in cells
-	usableHeight               int // rows below the menu/status
+	termWidth, termHeight      int // in cells terminal dimension
+	usableHeight               int 
 	cellsW, cellsH             int // image footprint in cells
 	offsetXCells, offsetYCells int // top-left corner of the image
 	scaleFactor                float64
 }
 
-// NewImageRenderer loads the image at path, initializes tcell, and returns an ImageRenderer.
 func NewImageRenderer(path string) (*ImageRenderer, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -63,7 +57,6 @@ func NewImageRenderer(path string) (*ImageRenderer, error) {
 
 // drawKittyImageFit streams the image to kitty, scaling to cellsX×cellsY if scaleDown.
 func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int, scaleDown bool) error {
-	// Move cursor to anchor cell (1-based)
 	fmt.Printf("\x1b[%d;%dH", row, col)
 
 	var buf bytes.Buffer
@@ -97,13 +90,11 @@ func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int, scaleDown 
 	return nil
 }
 
-// clearKittyImageAt deletes the previously drawn kitty image at the given cell anchor.
 func clearKittyImageAt(row, col int) {
 	fmt.Printf("\x1b[%d;%dH", row, col)
 	fmt.Print("\x1b_Ga=d,d=a\x1b\\")
 }
 
-// Resize recalculates how many cells the image should occupy and centers it.
 func (ir *ImageRenderer) Resize() {
 	ir.termWidth, ir.termHeight = ir.screen.Size()
 	ir.usableHeight = ir.termHeight - 1
@@ -131,16 +122,15 @@ func (ir *ImageRenderer) Resize() {
 	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2
 }
 
-// layoutWidgets positions all tools.Widgets vertically centered.
 func (ir *ImageRenderer) layoutWidgets() {
 	_, h := ir.screen.Size()
-	iconW, iconH := 3, 1
+	iconW, iconH := 11, 1
 	totalH := len(tools.Widgets) * iconH
 	startY := (h - totalH) / 2
 	startX := 0
 
 	for idx, w := range tools.Widgets {
-		if ic, ok := w.(*tools.Icon); ok {
+		if ic, ok := w.(*tools.Tool); ok {
 			ic.X = startX
 			ic.Y = startY + idx*iconH
 			ic.Width = iconW
@@ -149,7 +139,6 @@ func (ir *ImageRenderer) layoutWidgets() {
 	}
 }
 
-// Draw clears the screen, draws widgets, then streams the image.
 func (ir *ImageRenderer) Draw() {
 	ir.screen.Clear()
 	ir.layoutWidgets()
@@ -163,7 +152,6 @@ func (ir *ImageRenderer) Draw() {
 	}
 }
 
-// MapToImage converts a terminal cell (xCell,yCell) to the corresponding image pixel.
 func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 	if yCell < ir.offsetYCells || yCell >= ir.offsetYCells+ir.cellsH ||
 		xCell < ir.offsetXCells || xCell >= ir.offsetXCells+ir.cellsW {
@@ -179,7 +167,6 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 	return ix, iy
 }
 
-// Render is the entrypoint: it sets up icons, draws the image, and runs the event loop.
 func Render(args []string) {
 	ir, err := NewImageRenderer(args[1])
 	if err != nil {
@@ -188,19 +175,19 @@ func Render(args []string) {
 	defer ir.screen.Fini()
 
 	// Register three clickable icons
-	tools.Widgets = nil
-	tools.Widgets = append(tools.Widgets, &tools.Icon{
-		Rune:        'A',
-		OnClickFunc: func() { fmt.Println("A clicked!") },
-	})
-	tools.Widgets = append(tools.Widgets, &tools.Icon{
-		Rune:        'B',
-		OnClickFunc: func() { fmt.Println("B clicked!") },
-	})
-	tools.Widgets = append(tools.Widgets, &tools.Icon{
-		Rune:        'C',
-		OnClickFunc: func() { fmt.Println("C clicked!") },
-	})
+// 	tools.Widgets = nil
+// 	tools.Widgets = append(tools.Widgets, &tools.Icon{
+// 		Rune:        'A',
+// 		OnClickFunc: func() { fmt.Println("A clicked!") },
+// 	})
+// 	tools.Widgets = append(tools.Widgets, &tools.Icon{
+// 		Rune:        'B',
+// 		OnClickFunc: func() { fmt.Println("B clicked!") },
+// 	})
+// 	tools.Widgets = append(tools.Widgets, &tools.Icon{
+// 		Rune:        'C',
+// 		OnClickFunc: func() { fmt.Println("C clicked!") },
+// 	})
 
 	// Initial layout & draw
 	ir.Resize()
@@ -228,7 +215,6 @@ func Render(args []string) {
 				}
 			}
 
-			// Always update status line with pointer info
 			ix, iy := ir.MapToImage(x, y)
 			w, h := ir.termWidth, ir.termHeight-1
 			style := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorBlack)
