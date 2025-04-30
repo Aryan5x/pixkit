@@ -7,7 +7,7 @@ import (
 type Widget interface {
     Draw(s tcell.Screen)        
 		Contains(x, y int) bool     
-		OnClick(x, y int) 
+		OnClick(x, y int) string
 	}
 
 var Widgets []Widget
@@ -20,7 +20,8 @@ type Tool struct {
     X, Y int
     Width, Height int
     Runes []rune
-    OnClickFuncs []func()
+    OnClickFuncs []func() string
+ 		Path      string
 }
 
 func (t *Tool) Draw(s tcell.Screen) {
@@ -35,14 +36,14 @@ func (t *Tool) Contains(x, y int) bool {
            y >= t.Y && y < t.Y+t.Height
 }
 
-func (t *Tool) OnClick(x, y int) {
+func (t *Tool) OnClick(x, y int) string {
     if !t.Contains(x, y) {
         return
     }
     idx := x - t.X
     if idx >= 0 && idx < len(t.OnClickFuncs) {
         if t.OnClickFuncs[idx] != nil {
-            t.OnClickFuncs[idx]()
+            return t.OnClickFuncs[idx]()
         }
     }
 }

@@ -25,7 +25,7 @@ type ImageRenderer struct {
 	img                        image.Image
 	screen                     tcell.Screen
 	termWidth, termHeight      int // in cells terminal dimension
-	usableHeight               int 
+	usableWidth                int 
 	cellsW, cellsH             int // image footprint in cells
 	offsetXCells, offsetYCells int // top-left corner of the image
 	scaleFactor                float64
@@ -97,7 +97,7 @@ func clearKittyImageAt(row, col int) {
 
 func (ir *ImageRenderer) Resize() {
 	ir.termWidth, ir.termHeight = ir.screen.Size()
-	ir.usableHeight = ir.termHeight - 1
+	ir.usableWidth = ir.termWidth - 13
 
 	iw := ir.img.Bounds().Dx()
 	ih := ir.img.Bounds().Dy()
@@ -105,9 +105,9 @@ func (ir *ImageRenderer) Resize() {
 	nativeCellsW := iw / cellW
 	nativeCellsH := ih / cellH
 
-	if nativeCellsW > ir.termWidth || nativeCellsH > ir.usableHeight {
-		wRatio := float64(ir.termWidth*cellW) / float64(iw)
-		hRatio := float64(ir.usableHeight*cellH) / float64(ih)
+	if nativeCellsW > ir.usableWidth || nativeCellsH > ir.termHeight {
+		wRatio := float64(ir.termHeight*cellW) / float64(iw)
+		hRatio := float64(ir.usableWidth*cellH) / float64(ih)
 		scale := math.Min(wRatio, hRatio)
 		ir.scaleFactor = scale
 		ir.cellsW = int(float64(iw)*scale) / cellW
@@ -118,8 +118,8 @@ func (ir *ImageRenderer) Resize() {
 		ir.cellsH = nativeCellsH
 	}
 
-	ir.offsetXCells = (ir.termWidth - ir.cellsW) / 2
-	ir.offsetYCells = 1 + (ir.usableHeight-ir.cellsH)/2
+	ir.offsetXCells = (ir.usableWidth - ir.cellsW)/2
+	ir.offsetYCells = 1 + (ir.termHeight-ir.cellsH)/2
 }
 
 func (ir *ImageRenderer) layoutWidgets() {
@@ -168,26 +168,12 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 }
 
 func Render(args []string) {
+	tools.Tool.path=args[1]
 	ir, err := NewImageRenderer(args[1])
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer ir.screen.Fini()
-
-	// Register three clickable icons
-// 	tools.Widgets = nil
-// 	tools.Widgets = append(tools.Widgets, &tools.Icon{
-// 		Rune:        'A',
-// 		OnClickFunc: func() { fmt.Println("A clicked!") },
-// 	})
-// 	tools.Widgets = append(tools.Widgets, &tools.Icon{
-// 		Rune:        'B',
-// 		OnClickFunc: func() { fmt.Println("B clicked!") },
-// 	})
-// 	tools.Widgets = append(tools.Widgets, &tools.Icon{
-// 		Rune:        'C',
-// 		OnClickFunc: func() { fmt.Println("C clicked!") },
-// 	})
 
 	// Initial layout & draw
 	ir.Resize()
@@ -210,7 +196,8 @@ func Render(args []string) {
 			if ev.Buttons() == tcell.Button1 {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
-						w.OnClick(x,y)
+						newpic:=w.OnClick(x,y)
+						NewImageRenderer(newpic)
 					}
 				}
 			}
