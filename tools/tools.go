@@ -38,7 +38,7 @@ func (t *Tool) Contains(x, y int) bool {
 
 func (t *Tool) OnClick(x, y int) string {
     if !t.Contains(x, y) {
-        return
+        return ""
     }
     idx := x - t.X
     if idx >= 0 && idx < len(t.OnClickFuncs) {
@@ -46,5 +46,6 @@ func (t *Tool) OnClick(x, y int) string {
             return t.OnClickFuncs[idx]()
         }
     }
+		return ""
 }
 

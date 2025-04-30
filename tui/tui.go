@@ -168,7 +168,8 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 }
 
 func Render(args []string) {
-	tools.Tool.path=args[1]
+	var t tools.Tool
+	t.Path=args[1]
 	ir, err := NewImageRenderer(args[1])
 	if err != nil {
 		log.Fatal(err)
