@@ -9,13 +9,13 @@ import (
 )
 
 func init() {
-		var t tools.Tool
     tools.RegisterTool(&tools.Tool{
     Runes: []rune{' ','',' ','|',' ','󰃠',' ','|', ' ','',' '},
 OnClickFuncs: []func() string{
     func() string { return "" },
     func() string {
-        img, err := imaging.Open(t.Path)
+
+        img, err := imaging.Open(tools.t.Path)
         if err != nil {
             log.Fatalf("failed to open image: %v", err)
         }

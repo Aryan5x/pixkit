@@ -168,8 +168,8 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 }
 
 func Render(args []string) {
-	var t tools.Tool
-	t.Path=args[1]
+	
+	tools.t.Path=args[1]
 	ir, err := NewImageRenderer(args[1])
 	if err != nil {
 		log.Fatal(err)
@@ -197,7 +197,7 @@ func Render(args []string) {
 			if ev.Buttons() == tcell.Button1 {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
-						newpic:=w.OnClick(x,y)
+ 						newpic:=w.OnClick(x,y)
 						NewImageRenderer(newpic)
 					}
 				}
@@ -211,7 +211,7 @@ func Render(args []string) {
 			}
 			var msg string
 			if ix >= 0 && iy >= 0 {
-				msg = fmt.Sprintf("Pointer over image: (%d, %d)", ix, iy)
+				msg = fmt.Sprintf("Pointer over image: (%d, %d) %s", ix, iy, t.Path)
 			} else {
 				msg = fmt.Sprintf("Pointer outside image: (%d, %d)", x, y)
 			}
