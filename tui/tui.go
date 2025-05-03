@@ -31,7 +31,8 @@ type ImageRenderer struct {
 	scaleFactor                float64
 }
 
-func NewImageRenderer(path string) (*ImageRenderer, error) {
+func NewImageRenderer(scr tcell.Screen, path string) (*ImageRenderer, error) {
+
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -42,15 +43,6 @@ func NewImageRenderer(path string) (*ImageRenderer, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	scr, err := tcell.NewScreen()
-	if err != nil {
-		return nil, err
-	}
-	if err := scr.Init(); err != nil {
-		return nil, err
-	}
-	scr.EnableMouse()
 
 	return &ImageRenderer{img: img, screen: scr}, nil
 }
@@ -169,12 +161,22 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 
 func Render(args []string) {
 	
-	tools.t.Path=args[1]
-	ir, err := NewImageRenderer(args[1])
+	tools.Tool_.Path=args[1]
+	screen, err := tcell.NewScreen()
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer ir.screen.Fini()
+	if err := screen.Init(); err != nil {
+		log.Fatal(err)
+	}
+	screen.EnableMouse()
+
+	ir, err := NewImageRenderer(screen, args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer screen.Fini()
+
 
 	// Initial layout & draw
 	ir.Resize()
@@ -198,7 +200,15 @@ func Render(args []string) {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
  						newpic:=w.OnClick(x,y)
-						NewImageRenderer(newpic)
+						ir.screen.Clear()
+						clearKittyImageAt(ir.offsetXCells, ir.offsetYCells)
+						ir,err =NewImageRenderer(ir.screen,newpic)
+						if err != nil {
+							log.Fatal(err)
+						}
+						ir.Resize()
+						ir.Draw()
+						ir.screen.Show()
 					}
 				}
 			}
@@ -211,7 +221,7 @@ func Render(args []string) {
 			}
 			var msg string
 			if ix >= 0 && iy >= 0 {
-				msg = fmt.Sprintf("Pointer over image: (%d, %d) %s", ix, iy, t.Path)
+				msg = fmt.Sprintf("Pointer over image: (%d, %d)", ix, iy)
 			} else {
 				msg = fmt.Sprintf("Pointer outside image: (%d, %d)", x, y)
 			}

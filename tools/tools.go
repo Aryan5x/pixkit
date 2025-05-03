@@ -11,7 +11,7 @@ type Widget interface {
 	}
 
 var Widgets []Widget
-var t Tool
+var Tool_ Tool
 
 func RegisterTool(w Widget) {
     Widgets = append(Widgets, w)
