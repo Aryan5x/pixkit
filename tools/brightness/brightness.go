@@ -21,7 +21,7 @@ OnClickFuncs: []func() string{
         }
 
         eff := imaging.Grayscale(img)
-        outPath := "/mnt/data/Karvy/protego totalus/catEdit/test/out_example.jpg"
+        outPath := "/mnt/data/Karvy/protego totalus/pixkit/test/out_example.jpg"
         err = imaging.Save(eff, outPath)
 				if err != nil {
 					fmt.Println("error in saving")

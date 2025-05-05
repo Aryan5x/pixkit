@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"time"
 	"image/png"
 	_ "image/jpeg"
 	_ "image/png"
@@ -13,6 +14,7 @@ import (
 	"os"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/disintegration/imaging"
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
 )
@@ -23,6 +25,7 @@ const (
 
 type ImageRenderer struct {
 	img                        image.Image
+	imgEncoded                 string
 	screen                     tcell.Screen
 	termWidth, termHeight      int // in cells terminal dimension
 	usableWidth                int 
@@ -31,60 +34,112 @@ type ImageRenderer struct {
 	scaleFactor                float64
 }
 
-func NewImageRenderer(scr tcell.Screen, path string) (*ImageRenderer, error) {
+func(ir *ImageRenderer) NewImageRenderer(path string) (error) {
 
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer f.Close()
 
 	img, _, err := image.Decode(f)
 	if err != nil {
-		return nil, err
+		return err
 	}
 
-	return &ImageRenderer{img: img, screen: scr}, nil
+	var buf bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&buf, img); err != nil {
+			return err
+	}
+	imgBytes := buf.Bytes()
+	ir.imgEncoded=base64.StdEncoding.EncodeToString(imgBytes)
+
+	ir.img=img; 
+	return nil
 }
 
 // drawKittyImageFit streams the image to kitty, scaling to cellsX×cellsY if scaleDown.
-func drawKittyImageFit(img image.Image, row, col, cellsX, cellsY int, scaleDown bool) error {
-	fmt.Printf("\x1b[%d;%dH", row, col)
+func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDown bool) error {
 
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		return err
-	}
-	data := buf.Bytes()
+	fmt.Fprintf(os.Stdout,"\x1b[%d;%dH", row, col)
 
+	data:= ir.imgEncoded
 	const chunkSize = 4096
 	for off := 0; off < len(data); off += chunkSize {
-		end := off + chunkSize
-		if end > len(data) {
-			end = len(data)
-		}
-		b64 := base64.StdEncoding.EncodeToString(data[off:end])
-		more := 1
-		if end == len(data) {
-			more = 0
-		}
-
-		if off == 0 {
+	end := off + chunkSize
+	if end > len(data) {
+		end = len(data)
+	}
+	more := 1
+	if end == len(data) {
+		more = 0
+	}
+	if off == 0 {
 			if scaleDown {
-				fmt.Printf("\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, b64)
+				fmt.Fprintf(os.Stdout,"\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
 			} else {
-				fmt.Printf("\x1b_Ga=T,f=100,m=%d;%s\x1b\\", more, b64)
+				fmt.Fprintf(os.Stdout,"\x1b_Ga=T,f=100,m=%d;%s\x1b\\", more, data[off:end])
 			}
 		} else {
-			fmt.Printf("\x1b_Gm=%d;%s\x1b\\", more, b64)
+			fmt.Fprintf(os.Stdout,"\x1b_Gm=%d;%s\x1b\\", more, data[off:end])
 		}
 	}
 	return nil
 }
 
-func clearKittyImageAt(row, col int) {
-	fmt.Printf("\x1b[%d;%dH", row, col)
-	fmt.Print("\x1b_Ga=d,d=a\x1b\\")
+func (ir *ImageRenderer) TransitionTo(path string) error {
+    f, err := os.Open(path)
+    if err != nil {
+        return err
+    }
+    defer f.Close()
+    newImg, _, err := image.Decode(f)
+    if err != nil {
+        return err
+    }
+
+    // 2) scale both old & new to the same pixel size
+    wpx := ir.cellsW * cellW
+    hpx := ir.cellsH * cellH
+    oldScaled := imaging.Resize(ir.img, wpx, hpx, imaging.Lanczos)
+    newScaled := imaging.Resize(newImg, wpx, hpx, imaging.Lanczos)
+
+    const steps = 8
+    for i := 1; i <= steps; i++ {
+        t := float64(i) / float64(steps)
+        frame := imaging.Overlay(oldScaled, newScaled,image.Pt(0, 0), t)
+
+        buf := &bytes.Buffer{}
+        enc := png.Encoder{CompressionLevel: png.BestSpeed}
+        if err := enc.Encode(buf, frame); err != nil {
+            return err
+        }
+        ir.imgEncoded = base64.StdEncoding.EncodeToString(buf.Bytes())
+
+        if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, false); err != nil {
+            return err
+        }
+        ir.screen.Show()
+
+        time.Sleep(20 * time.Millisecond)
+    }
+    ir.img = newImg
+		
+		var buf bytes.Buffer
+		enc := png.Encoder{CompressionLevel: png.BestSpeed}
+		if err := enc.Encode(&buf, newScaled); err != nil {
+				return err
+		}
+		imgBytes := buf.Bytes()
+		ir.imgEncoded=base64.StdEncoding.EncodeToString(imgBytes)
+
+    return nil
+}
+
+func (ir *ImageRenderer) clearKittyImageAt(row, col int) {
+	fmt.Fprintf(os.Stdout,"\x1b[%d;%dH", row, col)
+	fmt.Fprintf(os.Stdout,"\x1b_Ga=d,d=a\x1b\\")
 }
 
 func (ir *ImageRenderer) Resize() {
@@ -139,7 +194,7 @@ func (ir *ImageRenderer) Draw() {
 	}
 
 	scaleDown := ir.scaleFactor < 1.0
-	if err := drawKittyImageFit(ir.img, ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, scaleDown); err != nil {
+	if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, scaleDown); err != nil {
 		log.Printf("kitty draw error: %v", err)
 	}
 }
@@ -160,8 +215,11 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 }
 
 func Render(args []string) {
+
+	var ir ImageRenderer 
 	
 	tools.Tool_.Path=args[1]
+
 	screen, err := tcell.NewScreen()
 	if err != nil {
 		log.Fatal(err)
@@ -171,7 +229,9 @@ func Render(args []string) {
 	}
 	screen.EnableMouse()
 
-	ir, err := NewImageRenderer(screen, args[1])
+	ir.screen=screen
+
+	err = ir.NewImageRenderer(args[1])
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -186,7 +246,7 @@ func Render(args []string) {
 	for {
 		switch ev := ir.screen.PollEvent().(type) {
 		case *tcell.EventResize:
-			clearKittyImageAt(ir.offsetXCells, ir.offsetYCells)
+			ir.clearKittyImageAt(ir.offsetXCells, ir.offsetYCells)
 			ir.screen.Clear()
 			ir.Resize()
 			ir.Draw()
@@ -200,15 +260,7 @@ func Render(args []string) {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
  						newpic:=w.OnClick(x,y)
-						ir.screen.Clear()
-						clearKittyImageAt(ir.offsetXCells, ir.offsetYCells)
-						ir,err =NewImageRenderer(ir.screen,newpic)
-						if err != nil {
-							log.Fatal(err)
-						}
-						ir.Resize()
-						ir.Draw()
-						ir.screen.Show()
+						ir.TransitionTo(newpic)
 					}
 				}
 			}
