@@ -26,6 +26,7 @@ const (
 type ImageRenderer struct {
 	img                        image.Image
 	imgEncoded                 string
+	prevState									 []image.Image
 	screen                     tcell.Screen
 	termWidth, termHeight      int // in cells terminal dimension
 	usableWidth                int 
@@ -34,18 +35,7 @@ type ImageRenderer struct {
 	scaleFactor                float64
 }
 
-func(ir *ImageRenderer) NewImageRenderer(path string) (error) {
-
-	f, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-
-	img, _, err := image.Decode(f)
-	if err != nil {
-		return err
-	}
+func (ir *ImageRenderer) Encoder(img image.Image)(error){
 
 	var buf bytes.Buffer
 	enc := png.Encoder{CompressionLevel: png.BestSpeed}
@@ -54,6 +44,30 @@ func(ir *ImageRenderer) NewImageRenderer(path string) (error) {
 	}
 	imgBytes := buf.Bytes()
 	ir.imgEncoded=base64.StdEncoding.EncodeToString(imgBytes)
+	return nil
+}
+
+func (ir *ImageRenderer) GetImage(path string) image.Image {
+    f, err := os.Open(path)
+    if err != nil {
+        return nil
+    }
+    defer f.Close()
+    img, _, err := image.Decode(f)
+    if err != nil {
+        return nil
+    }
+		return img
+}
+
+func(ir *ImageRenderer) NewImageRenderer(path string) (error) {
+
+	img := ir.GetImage(path)
+
+	err := ir.Encoder(img)
+	if err!=nil{
+		return err
+	}
 
 	ir.img=img; 
 	return nil
@@ -88,51 +102,38 @@ func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDo
 	return nil
 }
 
-func (ir *ImageRenderer) TransitionTo(path string) error {
-    f, err := os.Open(path)
-    if err != nil {
-        return err
-    }
-    defer f.Close()
-    newImg, _, err := image.Decode(f)
-    if err != nil {
-        return err
-    }
+func (ir *ImageRenderer) TransitionTo(img image.Image) error {
 
-    // 2) scale both old & new to the same pixel size
+		ir.prevState= append(ir.prevState, ir.img)
+
     wpx := ir.cellsW * cellW
     hpx := ir.cellsH * cellH
     oldScaled := imaging.Resize(ir.img, wpx, hpx, imaging.Lanczos)
-    newScaled := imaging.Resize(newImg, wpx, hpx, imaging.Lanczos)
+    newScaled := imaging.Resize(img, wpx, hpx, imaging.Lanczos)
 
     const steps = 8
     for i := 1; i <= steps; i++ {
         t := float64(i) / float64(steps)
         frame := imaging.Overlay(oldScaled, newScaled,image.Pt(0, 0), t)
 
-        buf := &bytes.Buffer{}
-        enc := png.Encoder{CompressionLevel: png.BestSpeed}
-        if err := enc.Encode(buf, frame); err != nil {
-            return err
-        }
-        ir.imgEncoded = base64.StdEncoding.EncodeToString(buf.Bytes())
+				err := ir.Encoder(frame)
+				if err!=nil{
+					return err
+				}
 
         if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, false); err != nil {
             return err
         }
         ir.screen.Show()
 
-        time.Sleep(20 * time.Millisecond)
+        time.Sleep(3 * time.Millisecond)
     }
-    ir.img = newImg
+    ir.img = img
 		
-		var buf bytes.Buffer
-		enc := png.Encoder{CompressionLevel: png.BestSpeed}
-		if err := enc.Encode(&buf, newScaled); err != nil {
-				return err
+		err := ir.Encoder(newScaled)
+		if err!=nil{
+			return err
 		}
-		imgBytes := buf.Bytes()
-		ir.imgEncoded=base64.StdEncoding.EncodeToString(imgBytes)
 
     return nil
 }
@@ -169,8 +170,8 @@ func (ir *ImageRenderer) Resize() {
 	ir.offsetYCells = 1 + (ir.termHeight-ir.cellsH)/2
 }
 
-func (ir *ImageRenderer) layoutWidgets() {
-	_, h := ir.screen.Size()
+func layoutWidgets(scr tcell.Screen) {
+	_, h := scr.Size()
 	iconW, iconH := 11, 1
 	totalH := len(tools.Widgets) * iconH
 	startY := (h - totalH) / 2
@@ -188,7 +189,7 @@ func (ir *ImageRenderer) layoutWidgets() {
 
 func (ir *ImageRenderer) Draw() {
 	ir.screen.Clear()
-	ir.layoutWidgets()
+	layoutWidgets(ir.screen)
 	for _, w := range tools.Widgets {
 		w.Draw(ir.screen)
 	}
@@ -238,7 +239,7 @@ func Render(args []string) {
 	defer screen.Fini()
 
 
-	// Initial layout & draw
+	// initial layout & draw
 	ir.Resize()
 	ir.Draw()
 	ir.screen.Show()
@@ -260,7 +261,8 @@ func Render(args []string) {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
  						newpic:=w.OnClick(x,y)
-						ir.TransitionTo(newpic)
+						img:=ir.GetImage(newpic)
+						ir.TransitionTo(img)
 					}
 				}
 			}
@@ -288,6 +290,9 @@ func Render(args []string) {
 		case *tcell.EventKey:
 			if ev.Key() == tcell.KeyEscape || ev.Key() == tcell.KeyCtrlC {
 				return
+			}
+			if ev.Key()==tcell.KeyCtrlZ {
+				ir.TransitionTo(ir.prevState[0])
 			}
 		}
 	}
