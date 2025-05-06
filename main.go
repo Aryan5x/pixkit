@@ -1,15 +1,15 @@
-package main 
+package main
 
-import(
-	"os"
+import (
 	"log"
+	"os"
 
 	"github.com/Karvy-Singh/pixkit/tui"
 )
 
-func main(){
+func main() {
 	if len(os.Args) < 2 {
 		log.Fatal("Usage: go run main.go <path/to/image>")
 	}
-	tui.Render(os.Args)
+	tui.Run(os.Args)
 }

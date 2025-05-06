@@ -9,39 +9,35 @@ import (
 )
 
 func init() {
-    tools.RegisterTool(&tools.Tool{
-    Runes: []rune{' ','',' ','|',' ','󰃠',' ','|', ' ','',' '},
-OnClickFuncs: []func() string{
-    func() string { return "" },
-    func() string {
+	runes := []rune{' ', '', ' ', '|', ' ', '󰃠', ' ', '|', ' ', '', ' '}
+	noOp := func() string { return "" }
 
-        img, err := imaging.Open(tools.Tool_.Path)
-        if err != nil {
-            log.Fatalf("failed to open image: %v", err)
-        }
+	handlers := map[rune]func() string{
+		'': func() string {
+			img, err := imaging.Open(tools.Tool_.Path)
+			if err != nil {
+				log.Fatalf("failed to open image: %v", err)
+			}
+			eff := imaging.Grayscale(img)
+			outPath := "/mnt/data/Karvy/protego totalus/pixkit/temp/out_example.jpg"
+			if err := imaging.Save(eff, outPath); err != nil {
+				fmt.Println("error saving:", err)
+			}
+			return outPath
+		},
+	}
 
-        eff := imaging.Grayscale(img)
-        outPath := "/mnt/data/Karvy/protego totalus/pixkit/test/out_example.jpg"
-        err = imaging.Save(eff, outPath)
-				if err != nil {
-					fmt.Println("error in saving")
-				}
+	funcs := make([]func() string, len(runes))
+	for i, r := range runes {
+		if h, found := handlers[r]; found {
+			funcs[i] = h
+		} else {
+			funcs[i] = noOp
+		}
+	}
 
-        return outPath
-    },
-    func() string { return "" },
-		func() string { return "" }, 
-		func() string { return "" },
-    func() string { return "" },
-    func() string { return "" },
-		func() string { return "" }, 
-		func() string { return "" },
-    func() string { return "" },
-    func() string { return "" },
-},
-
-})
+	tools.RegisterTool(&tools.Tool{
+		Runes:        runes,
+		OnClickFuncs: funcs,
+	})
 }
-
-
-
