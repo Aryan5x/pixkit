@@ -19,7 +19,7 @@ func init() {
 				log.Fatalf("failed to open image: %v", err)
 			}
 			eff := imaging.Grayscale(img)
-			outPath := "/mnt/data/Karvy/protego totalus/pixkit/temp/out_example.jpg"
+			outPath := tools.Tool_.OutPath + "/temp/out_example.jpg"
 			if err := imaging.Save(eff, outPath); err != nil {
 				fmt.Println("error saving:", err)
 			}

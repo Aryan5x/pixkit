@@ -21,6 +21,7 @@ func Run(args []string) error {
 	}
 
 	tools.Tool_.Path = args[1]
+	tools.Tool_.OutPath = cwd
 
 	screen, err := tcell.NewScreen()
 	if err != nil {
