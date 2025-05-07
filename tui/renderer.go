@@ -5,13 +5,18 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
+	"image/gif"
+	"image/jpeg"
 	"image/png"
 	"log"
 	"math"
 	"os"
+	"strings"
 
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
+	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
+	"github.com/chai2010/webp"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -22,6 +27,7 @@ const (
 
 type ImageRenderer struct {
 	img                        image.Image
+	format                     string
 	imgEncoded                 string
 	undoState                  []image.Image
 	totalUndoStates            int
@@ -33,38 +39,63 @@ type ImageRenderer struct {
 	scaleFactor                float64
 }
 
-func (ir *ImageRenderer) Encoder(img image.Image) error {
+func (ir *ImageRenderer) Encoder(img image.Image, format string) error {
 	var buf bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestSpeed}
-	if err := enc.Encode(&buf, img); err != nil {
-		return err
+
+	switch strings.ToLower(format) {
+	case "png":
+		if err := png.Encode(&buf, img); err != nil {
+			return err
+		}
+	case "jpg", "jpeg":
+		opts := &jpeg.Options{Quality: 80}
+		if err := jpeg.Encode(&buf, img, opts); err != nil {
+			return err
+		}
+	case "gif":
+		if err := gif.Encode(&buf, img, nil); err != nil {
+			return err
+		}
+	case "webp":
+		opts := &webp.Options{Lossless: false, Quality: 75}
+		if err := webp.Encode(&buf, img, opts); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("unsupported encode format: %q", format)
 	}
+
 	ir.imgEncoded = base64.StdEncoding.EncodeToString(buf.Bytes())
 	return nil
 }
 
-func (ir *ImageRenderer) GetImage(path string) image.Image {
+func (ir *ImageRenderer) GetImage(path string) (image.Image, string, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil
+		return nil, "", err
 	}
 	defer f.Close()
-	img, _, err := image.Decode(f)
+
+	img, format, err := image.Decode(f)
 	if err != nil {
-		return nil
+		return nil, "", err
 	}
-	return img
+	return img, format, nil
 }
 
 func (ir *ImageRenderer) NewImageRenderer(path string) error {
-	img := ir.GetImage(path)
-
-	err := ir.Encoder(img)
+	img, format, err := ir.GetImage(path)
 	if err != nil {
 		return err
 	}
 
 	ir.img = img
+	ir.format = format
+	tools.Tool_.format = format
+
+	if err := ir.Encoder(img, format); err != nil {
+		return err
+	}
 	return nil
 }
 

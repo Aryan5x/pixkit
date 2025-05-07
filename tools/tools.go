@@ -26,6 +26,7 @@ type Tool struct {
 	OnClickFuncs  []func() string
 	Path          string
 	OutPath       string
+	format        string
 }
 
 func (t *Tool) Draw(s tcell.Screen) {
