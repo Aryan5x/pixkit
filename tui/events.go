@@ -26,8 +26,8 @@ func (ir *ImageRenderer) eventLoop() {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
 						newpic := w.OnClick(x, y)
-						img := ir.GetImage(newpic)
-						ir.TransitionTo(img)
+						img, format, _ := ir.GetImage(newpic)
+						ir.TransitionTo(img, format)
 						ir.totalUndoStates++
 					}
 				}
@@ -61,7 +61,7 @@ func (ir *ImageRenderer) eventLoop() {
 				return
 			}
 			if ev.Key() == tcell.KeyCtrlZ {
-				ir.TransitionTo(ir.undoState[ir.totalUndoStates-1])
+				ir.TransitionTo(ir.undoState[ir.totalUndoStates-1], ir.format)
 				ir.totalUndoStates--
 			}
 		}

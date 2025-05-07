@@ -6,7 +6,6 @@ replace github.com/Karvy-Singh/pixkit => ./
 
 require (
 	github.com/Karvy-Singh/pixkit v0.0.0-00010101000000-000000000000
-	github.com/chai2010/webp v1.4.0
 	github.com/disintegration/imaging v1.6.2
 	github.com/gdamore/tcell/v2 v2.8.1
 )

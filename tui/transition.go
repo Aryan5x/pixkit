@@ -7,7 +7,7 @@ import (
 	"github.com/disintegration/imaging"
 )
 
-func (ir *ImageRenderer) TransitionTo(img image.Image) error {
+func (ir *ImageRenderer) TransitionTo(img image.Image, format string) error {
 	ir.undoState = append(ir.undoState, ir.img)
 
 	wpx := ir.cellsW * cellW
@@ -20,7 +20,7 @@ func (ir *ImageRenderer) TransitionTo(img image.Image) error {
 		t := float64(i) / float64(steps)
 		frame := imaging.Overlay(oldScaled, newScaled, image.Pt(0, 0), t)
 
-		err := ir.Encoder(frame)
+		err := ir.Encoder(frame, format)
 		if err != nil {
 			return err
 		}
@@ -34,7 +34,7 @@ func (ir *ImageRenderer) TransitionTo(img image.Image) error {
 	}
 	ir.img = img
 
-	err := ir.Encoder(newScaled)
+	err := ir.Encoder(newScaled, format)
 	if err != nil {
 		return err
 	}

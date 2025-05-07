@@ -19,7 +19,7 @@ func init() {
 				log.Fatalf("failed to open image: %v", err)
 			}
 			eff := imaging.Grayscale(img)
-			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.format
+			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.Format
 			if err := imaging.Save(eff, outPath); err != nil {
 				fmt.Println("error saving:", err)
 			}

@@ -16,7 +16,6 @@ import (
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
-	"github.com/chai2010/webp"
 	"github.com/gdamore/tcell/v2"
 )
 
@@ -56,11 +55,6 @@ func (ir *ImageRenderer) Encoder(img image.Image, format string) error {
 		if err := gif.Encode(&buf, img, nil); err != nil {
 			return err
 		}
-	case "webp":
-		opts := &webp.Options{Lossless: false, Quality: 75}
-		if err := webp.Encode(&buf, img, opts); err != nil {
-			return err
-		}
 	default:
 		return fmt.Errorf("unsupported encode format: %q", format)
 	}
@@ -88,10 +82,9 @@ func (ir *ImageRenderer) NewImageRenderer(path string) error {
 	if err != nil {
 		return err
 	}
-
 	ir.img = img
 	ir.format = format
-	tools.Tool_.format = format
+	tools.Tool_.Format = format
 
 	if err := ir.Encoder(img, format); err != nil {
 		return err
