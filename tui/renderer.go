@@ -131,7 +131,7 @@ func (ir *ImageRenderer) Resize() {
 		ir.cellsH = nativeCellsH
 	}
 
-	ir.offsetXCells = (ir.usableWidth - ir.cellsW) / 2
+	ir.offsetXCells = 13 + (ir.usableWidth-ir.cellsW)/2
 	ir.offsetYCells = 1 + (ir.termHeight-ir.cellsH)/2
 }
 
