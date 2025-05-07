@@ -5,13 +5,10 @@ import (
 	"encoding/base64"
 	"fmt"
 	"image"
-	"image/gif"
-	"image/jpeg"
 	"image/png"
 	"log"
 	"math"
 	"os"
-	"strings"
 
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
@@ -38,28 +35,14 @@ type ImageRenderer struct {
 	scaleFactor                float64
 }
 
-func (ir *ImageRenderer) Encoder(img image.Image, format string) error {
+func (ir *ImageRenderer) Encoder(img image.Image) error {
 	var buf bytes.Buffer
-
-	switch strings.ToLower(format) {
-	case "png":
-		if err := png.Encode(&buf, img); err != nil {
-			return err
-		}
-	case "jpg", "jpeg":
-		opts := &jpeg.Options{Quality: 80}
-		if err := jpeg.Encode(&buf, img, opts); err != nil {
-			return err
-		}
-	case "gif":
-		if err := gif.Encode(&buf, img, nil); err != nil {
-			return err
-		}
-	default:
-		return fmt.Errorf("unsupported encode format: %q", format)
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&buf, img); err != nil {
+		return err
 	}
-
-	ir.imgEncoded = base64.StdEncoding.EncodeToString(buf.Bytes())
+	imgBytes := buf.Bytes()
+	ir.imgEncoded = base64.StdEncoding.EncodeToString(imgBytes)
 	return nil
 }
 
@@ -86,7 +69,7 @@ func (ir *ImageRenderer) NewImageRenderer(path string) error {
 	ir.format = format
 	tools.Tool_.Format = format
 
-	if err := ir.Encoder(img, format); err != nil {
+	if err := ir.Encoder(img); err != nil {
 		return err
 	}
 	return nil

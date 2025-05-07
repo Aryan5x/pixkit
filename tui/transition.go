@@ -20,7 +20,7 @@ func (ir *ImageRenderer) TransitionTo(img image.Image, format string) error {
 		t := float64(i) / float64(steps)
 		frame := imaging.Overlay(oldScaled, newScaled, image.Pt(0, 0), t)
 
-		err := ir.Encoder(frame, format)
+		err := ir.Encoder(frame)
 		if err != nil {
 			return err
 		}
@@ -34,7 +34,7 @@ func (ir *ImageRenderer) TransitionTo(img image.Image, format string) error {
 	}
 	ir.img = img
 
-	err := ir.Encoder(newScaled, format)
+	err := ir.Encoder(newScaled)
 	if err != nil {
 		return err
 	}
