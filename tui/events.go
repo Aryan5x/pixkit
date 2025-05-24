@@ -26,8 +26,7 @@ func (ir *ImageRenderer) eventLoop() {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
 						newpic := w.OnClick(x, y)
-						img, format, _ := ir.GetImage(newpic)
-						ir.TransitionTo(img, format)
+						ir.TransitionTo(newpic, ir.format)
 						ir.totalUndoStates++
 					}
 				}

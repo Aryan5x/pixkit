@@ -32,7 +32,6 @@ func (ir *ImageRenderer) TransitionTo(img image.Image, format string) error {
 
 		time.Sleep(3 * time.Millisecond)
 	}
-	ir.img = img
 
 	err := ir.Encoder(newScaled)
 	if err != nil {

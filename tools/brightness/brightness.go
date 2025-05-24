@@ -2,7 +2,7 @@ package brightness
 
 import (
 	"fmt"
-	"log"
+	"image"
 
 	"github.com/Karvy-Singh/pixkit/tools"
 	"github.com/disintegration/imaging"
@@ -10,41 +10,31 @@ import (
 
 func init() {
 	runes := []rune{' ', '', ' ', '|', ' ', '󰃠', ' ', '|', ' ', '', ' '}
-	noOp := func() string { return "" }
+	noOp := func() image.Image { return nil }
 
 	const brightnessStep = 20.0
 
-	handlers := map[rune]func() string{
-		// Increase brightness
-		'': func() string {
-			img, err := imaging.Open(tools.Tool_.Path)
-			if err != nil {
-				log.Fatalf("failed to open image: %v", err)
-			}
-			eff := imaging.AdjustBrightness(img, brightnessStep)
+	handlers := map[rune]func() image.Image{
+		'': func() image.Image {
+			eff := imaging.AdjustBrightness(tools.Tool_.Img, brightnessStep)
 			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.Format
 			if err := imaging.Save(eff, outPath); err != nil {
 				fmt.Println("error saving:", err)
 			}
-			return outPath
+			return eff
 		},
 
-		// Decrease brightness
-		'': func() string {
-			img, err := imaging.Open(tools.Tool_.Path)
-			if err != nil {
-				log.Fatalf("failed to open image: %v", err)
-			}
-			eff := imaging.AdjustBrightness(img, -brightnessStep)
+		'': func() image.Image {
+			eff := imaging.AdjustBrightness(tools.Tool_.Img, -brightnessStep)
 			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.Format
 			if err := imaging.Save(eff, outPath); err != nil {
 				fmt.Println("error saving:", err)
 			}
-			return outPath
+			return eff
 		},
 	}
 
-	funcs := make([]func() string, len(runes))
+	funcs := make([]func() image.Image, len(runes))
 	for i, r := range runes {
 		if h, found := handlers[r]; found {
 			funcs[i] = h

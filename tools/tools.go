@@ -1,13 +1,15 @@
 package tools
 
 import (
+	"image"
+
 	"github.com/gdamore/tcell/v2"
 )
 
 type Widget interface {
 	Draw(s tcell.Screen)
 	Contains(x, y int) bool
-	OnClick(x, y int) string
+	OnClick(x, y int) image.Image
 }
 
 var (
@@ -23,8 +25,8 @@ type Tool struct {
 	X, Y          int
 	Width, Height int
 	Runes         []rune
-	OnClickFuncs  []func() string
-	Path          string
+	OnClickFuncs  []func() image.Image
+	Img           image.Image
 	OutPath       string
 	Format        string
 }
@@ -41,9 +43,9 @@ func (t *Tool) Contains(x, y int) bool {
 		y >= t.Y && y < t.Y+t.Height
 }
 
-func (t *Tool) OnClick(x, y int) string {
+func (t *Tool) OnClick(x, y int) image.Image {
 	if !t.Contains(x, y) {
-		return ""
+		return nil
 	}
 	idx := x - t.X
 	if idx >= 0 && idx < len(t.OnClickFuncs) {
@@ -51,5 +53,5 @@ func (t *Tool) OnClick(x, y int) string {
 			return t.OnClickFuncs[idx]()
 		}
 	}
-	return ""
+	return nil
 }

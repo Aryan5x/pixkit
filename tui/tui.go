@@ -20,7 +20,6 @@ func Run(args []string) error {
 		log.Fatalf("failed to create dir %s: %v", newDir, err)
 	}
 
-	tools.Tool_.Path = args[1]
 	tools.Tool_.OutPath = cwd
 
 	screen, err := tcell.NewScreen()
