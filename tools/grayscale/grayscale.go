@@ -19,6 +19,7 @@ func init() {
 			if err := imaging.Save(eff, outPath); err != nil {
 				fmt.Println("error saving:", err)
 			}
+			tools.Tool_.Img = eff
 			return eff
 		},
 	}
