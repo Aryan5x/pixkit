@@ -27,6 +27,7 @@ func (ir *ImageRenderer) eventLoop() {
 					if w.Contains(x, y) {
 						newpic := w.OnClick(x, y)
 						ir.TransitionTo(newpic, ir.format)
+						ir.img = newpic
 						ir.totalUndoStates++
 					}
 				}
