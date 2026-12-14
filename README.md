@@ -14,7 +14,14 @@ protocol to display images inside a compatible terminal.
 go run . path/to/image.png
 ```
 
-Press `Esc` or `Ctrl+C` to exit. `Ctrl+Z` undoes the latest edit.
+Use an optional second path to save edits somewhere else:
+
+```bash
+go run . path/to/image.png path/to/edited.png
+```
+
+Press `Ctrl+S` to save, `Ctrl+Z` to undo, `Ctrl+Y` to redo, and `Esc` or
+`Ctrl+C` to exit.
 
 ## Development
 

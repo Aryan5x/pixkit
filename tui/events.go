@@ -64,6 +64,11 @@ func (ir *ImageRenderer) eventLoop() {
 			if ev.Key() == tcell.KeyEscape || ev.Key() == tcell.KeyCtrlC {
 				return
 			}
+			if ev.Key() == tcell.KeyCtrlS {
+				if err := ir.Save(); err != nil {
+					continue
+				}
+			}
 			if ev.Key() == tcell.KeyCtrlZ {
 				if len(ir.undoState) == 0 {
 					continue

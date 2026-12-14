@@ -18,6 +18,9 @@ func Run(args []string) error {
 	if err := ir.NewImageRenderer(args[1]); err != nil {
 		return err
 	}
+	if len(args) > 2 {
+		ir.outputPath = args[2]
+	}
 
 	// initial layout & draw
 	ir.Resize()

@@ -13,6 +13,7 @@ import (
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
+	"github.com/disintegration/imaging"
 	"github.com/gdamore/tcell/v2"
 	_ "golang.org/x/image/webp"
 )
@@ -25,6 +26,8 @@ const (
 type ImageRenderer struct {
 	img                        image.Image
 	format                     string
+	inputPath                  string
+	outputPath                 string
 	imgEncoded                 string
 	undoState                  []image.Image
 	redoState                  []image.Image
@@ -69,11 +72,20 @@ func (ir *ImageRenderer) NewImageRenderer(path string) error {
 	}
 	ir.img = img
 	ir.format = format
+	ir.inputPath = path
 
 	if err := ir.Encoder(img); err != nil {
 		return err
 	}
 	return nil
+}
+
+func (ir *ImageRenderer) Save() error {
+	path := ir.outputPath
+	if path == "" {
+		path = ir.inputPath
+	}
+	return imaging.Save(ir.img, path)
 }
 
 // drawKittyImageFit streams the image to kitty, scaling to cellsX×cellsY if scaleDown.
