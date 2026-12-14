@@ -13,7 +13,7 @@ func init() {
 
 	handlers := map[rune]func() image.Image{
 		'󱡓': func() image.Image {
-			eff := imaging.Grayscale(tools.Tool_.Img)
+			eff := Apply(tools.Tool_.Img)
 			tools.Tool_.Img = eff
 			return eff
 		},
@@ -32,4 +32,8 @@ func init() {
 		Runes:        runes,
 		OnClickFuncs: funcs,
 	})
+}
+
+func Apply(img image.Image) image.Image {
+	return imaging.Grayscale(img)
 }

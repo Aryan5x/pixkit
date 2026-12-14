@@ -13,18 +13,16 @@ func init() {
 
 	const brightnessStep = 20.0
 
+	apply := func(amount float64) func() image.Image {
+		return func() image.Image {
+			eff := Apply(tools.Tool_.Img, amount)
+			tools.Tool_.Img = eff
+			return eff
+		}
+	}
 	handlers := map[rune]func() image.Image{
-		'': func() image.Image {
-			eff := imaging.AdjustBrightness(tools.Tool_.Img, brightnessStep)
-			tools.Tool_.Img = eff
-			return eff
-		},
-
-		'': func() image.Image {
-			eff := imaging.AdjustBrightness(tools.Tool_.Img, -brightnessStep)
-			tools.Tool_.Img = eff
-			return eff
-		},
+		'': apply(brightnessStep),
+		'': apply(-brightnessStep),
 	}
 
 	funcs := make([]func() image.Image, len(runes))
@@ -40,4 +38,8 @@ func init() {
 		Runes:        runes,
 		OnClickFuncs: funcs,
 	})
+}
+
+func Apply(img image.Image, amount float64) image.Image {
+	return imaging.AdjustBrightness(img, amount)
 }

@@ -14,6 +14,7 @@ import (
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
 	"github.com/gdamore/tcell/v2"
+	_ "golang.org/x/image/webp"
 )
 
 const (
@@ -113,6 +114,9 @@ func (ir *ImageRenderer) clearKittyImageAt(row, col int) {
 func (ir *ImageRenderer) Resize() {
 	ir.termWidth, ir.termHeight = ir.screen.Size()
 	ir.usableWidth = ir.termWidth - 13
+	if ir.usableWidth < 1 {
+		ir.usableWidth = 1
+	}
 
 	iw := ir.img.Bounds().Dx()
 	ih := ir.img.Bounds().Dy()
@@ -124,6 +128,9 @@ func (ir *ImageRenderer) Resize() {
 		wRatio := float64(ir.termHeight*cellW) / float64(iw)
 		hRatio := float64(ir.usableWidth*cellH) / float64(ih)
 		scale := math.Min(wRatio, hRatio)
+		if scale <= 0 {
+			scale = 1
+		}
 		ir.scaleFactor = scale
 		ir.cellsW = int(float64(iw)*scale) / cellW
 		ir.cellsH = int(float64(ih)*scale) / cellH
@@ -131,6 +138,12 @@ func (ir *ImageRenderer) Resize() {
 		ir.scaleFactor = 1.0
 		ir.cellsW = nativeCellsW
 		ir.cellsH = nativeCellsH
+	}
+	if ir.cellsW < 1 {
+		ir.cellsW = 1
+	}
+	if ir.cellsH < 1 {
+		ir.cellsH = 1
 	}
 
 	ir.offsetXCells = 13 + (ir.usableWidth-ir.cellsW)/2
