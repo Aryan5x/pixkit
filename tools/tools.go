@@ -9,13 +9,10 @@ import (
 type Widget interface {
 	Draw(s tcell.Screen)
 	Contains(x, y int) bool
-	OnClick(x, y int) image.Image
+	OnClick(x, y int, img image.Image) image.Image
 }
 
-var (
-	Widgets []Widget
-	Tool_   Tool
-)
+var Widgets []Widget
 
 func RegisterTool(w Widget) {
 	Widgets = append(Widgets, w)
@@ -25,9 +22,7 @@ type Tool struct {
 	X, Y          int
 	Width, Height int
 	Runes         []rune
-	OnClickFuncs  []func() image.Image
-	Img           image.Image
-	Format        string
+	OnClickFuncs  []func(image.Image) image.Image
 }
 
 func (t *Tool) Draw(s tcell.Screen) {
@@ -42,14 +37,14 @@ func (t *Tool) Contains(x, y int) bool {
 		y >= t.Y && y < t.Y+t.Height
 }
 
-func (t *Tool) OnClick(x, y int) image.Image {
+func (t *Tool) OnClick(x, y int, img image.Image) image.Image {
 	if !t.Contains(x, y) {
 		return nil
 	}
 	idx := x - t.X
 	if idx >= 0 && idx < len(t.OnClickFuncs) {
 		if t.OnClickFuncs[idx] != nil {
-			return t.OnClickFuncs[idx]()
+			return t.OnClickFuncs[idx](img)
 		}
 	}
 	return nil

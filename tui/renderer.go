@@ -68,9 +68,7 @@ func (ir *ImageRenderer) NewImageRenderer(path string) error {
 		return err
 	}
 	ir.img = img
-	tools.Tool_.Img = img
 	ir.format = format
-	tools.Tool_.Format = format
 
 	if err := ir.Encoder(img); err != nil {
 		return err

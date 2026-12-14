@@ -23,7 +23,7 @@ func (ir *ImageRenderer) eventLoop() {
 			if ev.Buttons()&tcell.Button1 != 0 {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
-						newpic := w.OnClick(x, y)
+						newpic := w.OnClick(x, y, ir.img)
 						if newpic == nil {
 							continue
 						}
@@ -33,7 +33,6 @@ func (ir *ImageRenderer) eventLoop() {
 							continue
 						}
 						ir.img = newpic
-						tools.Tool_.Img = newpic
 						ir.totalUndoStates++
 						ir.Resize()
 						ir.Draw()
@@ -76,7 +75,6 @@ func (ir *ImageRenderer) eventLoop() {
 					continue
 				}
 				ir.img = previous
-				tools.Tool_.Img = previous
 				ir.totalUndoStates--
 				ir.Resize()
 				ir.Draw()
@@ -92,7 +90,6 @@ func (ir *ImageRenderer) eventLoop() {
 					continue
 				}
 				ir.img = next
-				tools.Tool_.Img = next
 				ir.totalUndoStates++
 				ir.Resize()
 				ir.Draw()

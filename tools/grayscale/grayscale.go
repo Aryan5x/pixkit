@@ -9,17 +9,13 @@ import (
 
 func init() {
 	runes := []rune{'|', ' ', '󱡓', ' ', '|'}
-	noOp := func() image.Image { return nil }
+	noOp := func(image.Image) image.Image { return nil }
 
-	handlers := map[rune]func() image.Image{
-		'󱡓': func() image.Image {
-			eff := Apply(tools.Tool_.Img)
-			tools.Tool_.Img = eff
-			return eff
-		},
+	handlers := map[rune]func(image.Image) image.Image{
+		'󱡓': Apply,
 	}
 
-	funcs := make([]func() image.Image, len(runes))
+	funcs := make([]func(image.Image) image.Image, len(runes))
 	for i, r := range runes {
 		if h, found := handlers[r]; found {
 			funcs[i] = h
