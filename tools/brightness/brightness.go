@@ -1,7 +1,6 @@
 package brightness
 
 import (
-	"fmt"
 	"image"
 
 	"github.com/Karvy-Singh/pixkit/tools"
@@ -17,20 +16,12 @@ func init() {
 	handlers := map[rune]func() image.Image{
 		'': func() image.Image {
 			eff := imaging.AdjustBrightness(tools.Tool_.Img, brightnessStep)
-			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.Format
-			if err := imaging.Save(eff, outPath); err != nil {
-				fmt.Println("error saving:", err)
-			}
 			tools.Tool_.Img = eff
 			return eff
 		},
 
 		'': func() image.Image {
 			eff := imaging.AdjustBrightness(tools.Tool_.Img, -brightnessStep)
-			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.Format
-			if err := imaging.Save(eff, outPath); err != nil {
-				fmt.Println("error saving:", err)
-			}
 			tools.Tool_.Img = eff
 			return eff
 		},

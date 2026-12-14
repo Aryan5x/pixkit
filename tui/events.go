@@ -2,8 +2,6 @@ package tui
 
 import (
 	"fmt"
-	"log"
-	"os"
 
 	"github.com/Karvy-Singh/pixkit/tools"
 	"github.com/gdamore/tcell/v2"
@@ -13,7 +11,7 @@ func (ir *ImageRenderer) eventLoop() {
 	for {
 		switch ev := ir.screen.PollEvent().(type) {
 		case *tcell.EventResize:
-			ir.clearKittyImageAt(ir.offsetXCells, ir.offsetYCells)
+			ir.clearKittyImageAt(ir.offsetYCells, ir.offsetXCells)
 			ir.screen.Clear()
 			ir.Resize()
 			ir.Draw()
@@ -22,13 +20,23 @@ func (ir *ImageRenderer) eventLoop() {
 		case *tcell.EventMouse:
 			x, y := ev.Position()
 
-			if ev.Buttons() == tcell.Button1 {
+			if ev.Buttons()&tcell.Button1 != 0 {
 				for _, w := range tools.Widgets {
 					if w.Contains(x, y) {
 						newpic := w.OnClick(x, y)
-						ir.TransitionTo(newpic, ir.format)
+						if newpic == nil {
+							continue
+						}
+						ir.undoState = append(ir.undoState, ir.img)
+						ir.redoState = nil
+						if err := ir.TransitionTo(newpic); err != nil {
+							continue
+						}
 						ir.img = newpic
+						tools.Tool_.Img = newpic
 						ir.totalUndoStates++
+						ir.Resize()
+						ir.Draw()
 					}
 				}
 			}
@@ -55,14 +63,39 @@ func (ir *ImageRenderer) eventLoop() {
 
 		case *tcell.EventKey:
 			if ev.Key() == tcell.KeyEscape || ev.Key() == tcell.KeyCtrlC {
-				if err := os.RemoveAll("temp"); err != nil {
-					log.Fatalf("failed to delete directory: %v", err)
-				}
 				return
 			}
 			if ev.Key() == tcell.KeyCtrlZ {
-				ir.TransitionTo(ir.undoState[ir.totalUndoStates-1], ir.format)
+				if len(ir.undoState) == 0 {
+					continue
+				}
+				ir.redoState = append(ir.redoState, ir.img)
+				previous := ir.undoState[len(ir.undoState)-1]
+				ir.undoState = ir.undoState[:len(ir.undoState)-1]
+				if err := ir.TransitionTo(previous); err != nil {
+					continue
+				}
+				ir.img = previous
+				tools.Tool_.Img = previous
 				ir.totalUndoStates--
+				ir.Resize()
+				ir.Draw()
+			}
+			if ev.Key() == tcell.KeyCtrlY {
+				if len(ir.redoState) == 0 {
+					continue
+				}
+				ir.undoState = append(ir.undoState, ir.img)
+				next := ir.redoState[len(ir.redoState)-1]
+				ir.redoState = ir.redoState[:len(ir.redoState)-1]
+				if err := ir.TransitionTo(next); err != nil {
+					continue
+				}
+				ir.img = next
+				tools.Tool_.Img = next
+				ir.totalUndoStates++
+				ir.Resize()
+				ir.Draw()
 			}
 		}
 	}

@@ -27,7 +27,6 @@ type Tool struct {
 	Runes         []rune
 	OnClickFuncs  []func() image.Image
 	Img           image.Image
-	OutPath       string
 	Format        string
 }
 

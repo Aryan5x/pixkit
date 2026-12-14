@@ -1,7 +1,6 @@
 package grayscale
 
 import (
-	"fmt"
 	"image"
 
 	"github.com/Karvy-Singh/pixkit/tools"
@@ -15,10 +14,6 @@ func init() {
 	handlers := map[rune]func() image.Image{
 		'󱡓': func() image.Image {
 			eff := imaging.Grayscale(tools.Tool_.Img)
-			outPath := tools.Tool_.OutPath + "/temp/out_example." + tools.Tool_.Format
-			if err := imaging.Save(eff, outPath); err != nil {
-				fmt.Println("error saving:", err)
-			}
 			tools.Tool_.Img = eff
 			return eff
 		},

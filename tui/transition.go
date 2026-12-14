@@ -7,9 +7,7 @@ import (
 	"github.com/disintegration/imaging"
 )
 
-func (ir *ImageRenderer) TransitionTo(img image.Image, format string) error {
-	ir.undoState = append(ir.undoState, ir.img)
-
+func (ir *ImageRenderer) TransitionTo(img image.Image) error {
 	wpx := ir.cellsW * cellW
 	hpx := ir.cellsH * cellH
 	oldScaled := imaging.Resize(ir.img, wpx, hpx, imaging.Lanczos)
@@ -33,7 +31,7 @@ func (ir *ImageRenderer) TransitionTo(img image.Image, format string) error {
 		time.Sleep(3 * time.Millisecond)
 	}
 
-	err := ir.Encoder(newScaled)
+	err := ir.Encoder(img)
 	if err != nil {
 		return err
 	}

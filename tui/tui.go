@@ -1,27 +1,10 @@
 package tui
 
 import (
-	"log"
-	"os"
-	"path/filepath"
-
-	"github.com/Karvy-Singh/pixkit/tools"
 	"github.com/gdamore/tcell/v2"
 )
 
 func Run(args []string) error {
-	cwd, err := os.Getwd()
-	if err != nil {
-		log.Fatalf("cannot get working dir: %v", err)
-	}
-
-	newDir := filepath.Join(cwd, "temp")
-	if err := os.Mkdir(newDir, 0o755); err != nil {
-		log.Fatalf("failed to create dir %s: %v", newDir, err)
-	}
-
-	tools.Tool_.OutPath = cwd
-
 	screen, err := tcell.NewScreen()
 	if err != nil {
 		return err
