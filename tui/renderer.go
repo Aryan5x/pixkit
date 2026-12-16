@@ -13,6 +13,7 @@ import (
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
+	_ "github.com/Karvy-Singh/pixkit/tools/saturation"
 	"github.com/disintegration/imaging"
 	"github.com/gdamore/tcell/v2"
 	_ "golang.org/x/image/webp"
