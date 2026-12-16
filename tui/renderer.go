@@ -15,6 +15,7 @@ import (
 	_ "github.com/Karvy-Singh/pixkit/tools/filters"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
 	_ "github.com/Karvy-Singh/pixkit/tools/saturation"
+	_ "github.com/Karvy-Singh/pixkit/tools/transform"
 	"github.com/disintegration/imaging"
 	"github.com/gdamore/tcell/v2"
 	_ "golang.org/x/image/webp"
@@ -90,8 +91,9 @@ func (ir *ImageRenderer) Save() error {
 	return imaging.Save(ir.img, path)
 }
 
-// drawKittyImageFit streams the image to kitty, scaling to cellsX×cellsY if scaleDown.
-func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDown bool) error {
+// Keep every frame inside the layout rectangle. C=1 prevents Kitty from
+// scrolling the toolbar when it places an image near the bottom edge.
+func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int) error {
 	fmt.Fprintf(os.Stdout, "\x1b[%d;%dH", row, col)
 
 	data := ir.imgEncoded
@@ -106,11 +108,7 @@ func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDo
 			more = 0
 		}
 		if off == 0 {
-			if scaleDown {
-				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
-			} else {
-				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,m=%d;%s\x1b\\", more, data[off:end])
-			}
+			fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
 		} else {
 			fmt.Fprintf(os.Stdout, "\x1b_Gm=%d;%s\x1b\\", more, data[off:end])
 		}
@@ -133,24 +131,12 @@ func (ir *ImageRenderer) Resize() {
 	iw := ir.img.Bounds().Dx()
 	ih := ir.img.Bounds().Dy()
 
-	nativeCellsW := iw / cellW
-	nativeCellsH := ih / cellH
-
-	if nativeCellsW > ir.usableWidth || nativeCellsH > ir.termHeight {
-		wRatio := float64(ir.termHeight*cellW) / float64(iw)
-		hRatio := float64(ir.usableWidth*cellH) / float64(ih)
-		scale := math.Min(wRatio, hRatio)
-		if scale <= 0 {
-			scale = 1
-		}
-		ir.scaleFactor = scale
-		ir.cellsW = int(float64(iw)*scale) / cellW
-		ir.cellsH = int(float64(ih)*scale) / cellH
-	} else {
-		ir.scaleFactor = 1.0
-		ir.cellsW = nativeCellsW
-		ir.cellsH = nativeCellsH
-	}
+	// Leave the bottom row free for the pointer status.
+	wRatio := float64(ir.usableWidth*cellW) / float64(iw)
+	hRatio := float64(max(1, ir.termHeight-1)*cellH) / float64(ih)
+	ir.scaleFactor = math.Min(1, math.Min(wRatio, hRatio))
+	ir.cellsW = int(float64(iw)*ir.scaleFactor) / cellW
+	ir.cellsH = int(float64(ih)*ir.scaleFactor) / cellH
 	if ir.cellsW < 1 {
 		ir.cellsW = 1
 	}
@@ -184,8 +170,7 @@ func (ir *ImageRenderer) Draw() {
 		w.Draw(ir.screen)
 	}
 
-	scaleDown := ir.scaleFactor < 1.0
-	if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, scaleDown); err != nil {
+	if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH); err != nil {
 		log.Printf("kitty draw error: %v", err)
 	}
 }

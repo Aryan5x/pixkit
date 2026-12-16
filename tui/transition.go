@@ -8,6 +8,14 @@ import (
 )
 
 func (ir *ImageRenderer) TransitionTo(img image.Image) error {
+	// A crossfade in the old rectangle would stretch the rotated image.
+	if ir.img.Bounds().Size() != img.Bounds().Size() {
+		if err := ir.Encoder(img); err != nil {
+			return err
+		}
+		ir.clearKittyImageAt(ir.offsetYCells, ir.offsetXCells)
+		return nil
+	}
 	wpx := ir.cellsW * cellW
 	hpx := ir.cellsH * cellH
 	oldScaled := imaging.Resize(ir.img, wpx, hpx, imaging.Lanczos)
@@ -23,7 +31,7 @@ func (ir *ImageRenderer) TransitionTo(img image.Image) error {
 			return err
 		}
 
-		if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, false); err != nil {
+		if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH); err != nil {
 			return err
 		}
 		ir.screen.Show()
