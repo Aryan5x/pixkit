@@ -40,6 +40,9 @@ type ImageRenderer struct {
 	cellsW, cellsH             int
 	offsetXCells, offsetYCells int
 	scaleFactor                float64
+	selecting                  bool
+	selStartCell, selEndCell   image.Point
+	selStartImg, selEndImg     image.Point
 }
 
 func (ir *ImageRenderer) Encoder(img image.Image) error {
@@ -177,6 +180,81 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 	return ix, iy
 }
 
+func (ir *ImageRenderer) clampCell(xCell, yCell int) (int, int) {
+	if ir.cellsW > 0 {
+		if xCell < ir.offsetXCells {
+			xCell = ir.offsetXCells
+		} else if maxX := ir.offsetXCells + ir.cellsW - 1; xCell > maxX {
+			xCell = maxX
+		}
+	}
+	if ir.cellsH > 0 {
+		if yCell < ir.offsetYCells {
+			yCell = ir.offsetYCells
+		} else if maxY := ir.offsetYCells + ir.cellsH - 1; yCell > maxY {
+			yCell = maxY
+		}
+	}
+	return xCell, yCell
+}
+
+func (ir *ImageRenderer) selectionToImagePoint(xCell, yCell int) (image.Point, bool) {
+	if ir.img == nil || ir.cellsW <= 0 || ir.cellsH <= 0 {
+		return image.Point{}, false
+	}
+	bounds := ir.img.Bounds()
+	ix, iy := ir.MapToImage(xCell, yCell)
+	if ix < 0 || iy < 0 {
+		cx, cy := ir.clampCell(xCell, yCell)
+		ix, iy = ir.MapToImage(cx, cy)
+		if ix < 0 {
+			if cx <= ir.offsetXCells {
+				ix = 0
+			} else {
+				ix = bounds.Dx() - 1
+			}
+		}
+		if iy < 0 {
+			if cy <= ir.offsetYCells {
+				iy = 0
+			} else {
+				iy = bounds.Dy() - 1
+			}
+		}
+	}
+	return image.Pt(bounds.Min.X+ix, bounds.Min.Y+iy), true
+}
+
+func (ir *ImageRenderer) drawSelectionOutline() {
+	if !ir.selecting || ir.screen == nil {
+		return
+	}
+	minX := min(ir.selStartCell.X, ir.selEndCell.X)
+	maxX := max(ir.selStartCell.X, ir.selEndCell.X)
+	minY := min(ir.selStartCell.Y, ir.selEndCell.Y)
+	maxY := max(ir.selStartCell.Y, ir.selEndCell.Y)
+
+	style := tcell.StyleDefault.Foreground(tcell.ColorYellow)
+	if minX == maxX && minY == maxY {
+		ir.screen.SetContent(minX, minY, '+', nil, style)
+		return
+	}
+	for x := minX; x <= maxX; x++ {
+		ir.screen.SetContent(x, minY, '─', nil, style)
+		ir.screen.SetContent(x, maxY, '─', nil, style)
+	}
+	for y := minY; y <= maxY; y++ {
+		ir.screen.SetContent(minX, y, '│', nil, style)
+		ir.screen.SetContent(maxX, y, '│', nil, style)
+	}
+	if minX < maxX && minY < maxY {
+		ir.screen.SetContent(minX, minY, '┌', nil, style)
+		ir.screen.SetContent(maxX, minY, '┐', nil, style)
+		ir.screen.SetContent(minX, maxY, '└', nil, style)
+		ir.screen.SetContent(maxX, maxY, '┘', nil, style)
+	}
+}
+
 func (ir *ImageRenderer) Draw() {
 	ir.screen.Clear()
 	LayoutWidgets(ir.screen)
@@ -188,4 +266,5 @@ func (ir *ImageRenderer) Draw() {
 	if err := ir.drawKittyImageFit(ir.offsetYCells, ir.offsetXCells, ir.cellsW, ir.cellsH, scaleDown); err != nil {
 		log.Printf("kitty draw error: %v", err)
 	}
+	ir.drawSelectionOutline()
 }
