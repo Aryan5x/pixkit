@@ -8,8 +8,17 @@ import (
 )
 
 func init() {
-	tools.RegisterButton("[ Blur ]", Blur)
-	tools.RegisterButton("[ Sharpen ]", Sharpen)
+	registerButton("[ Blur ]", Blur)
+	registerButton("[ Sharpen ]", Sharpen)
+}
+
+func registerButton(label string, apply func(image.Image) image.Image) {
+	runes := []rune(label)
+	handlers := make([]func(image.Image) image.Image, len(runes))
+	for i := range handlers {
+		handlers[i] = apply
+	}
+	tools.RegisterTool(&tools.Tool{Runes: runes, OnClickFuncs: handlers})
 }
 
 func Blur(img image.Image) image.Image {

@@ -8,10 +8,19 @@ import (
 )
 
 func init() {
-	tools.RegisterButton("[Rotate L]", RotateLeft)
-	tools.RegisterButton("[Rotate R]", RotateRight)
-	tools.RegisterButton("[ Flip H ]", FlipHorizontal)
-	tools.RegisterButton("[ Flip V ]", FlipVertical)
+	registerButton("[Rotate L]", RotateLeft)
+	registerButton("[Rotate R]", RotateRight)
+	registerButton("[ Flip H ]", FlipHorizontal)
+	registerButton("[ Flip V ]", FlipVertical)
+}
+
+func registerButton(label string, apply func(image.Image) image.Image) {
+	runes := []rune(label)
+	handlers := make([]func(image.Image) image.Image, len(runes))
+	for i := range handlers {
+		handlers[i] = apply
+	}
+	tools.RegisterTool(&tools.Tool{Runes: runes, OnClickFuncs: handlers})
 }
 
 func RotateLeft(img image.Image) image.Image     { return imaging.Rotate90(img) }

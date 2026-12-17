@@ -18,16 +18,6 @@ func RegisterTool(w Widget) {
 	Widgets = append(Widgets, w)
 }
 
-// RegisterButton makes the entire label clickable.
-func RegisterButton(label string, apply func(image.Image) image.Image) {
-	runes := []rune(label)
-	handlers := make([]func(image.Image) image.Image, len(runes))
-	for i := range handlers {
-		handlers[i] = apply
-	}
-	RegisterTool(&Tool{Runes: runes, OnClickFuncs: handlers})
-}
-
 type Tool struct {
 	X, Y          int
 	Width, Height int
