@@ -91,7 +91,7 @@ func TestCropSelectionDirectionsAndUndoRedo(t *testing.T) {
 			} else if ir.img.Bounds() != expectedBounds {
 				t.Fatalf("bounds mismatch across directions: got %v, want %v", ir.img.Bounds(), expectedBounds)
 			}
-			if expectedBounds.Dx() != 5 || expectedBounds.Dy() != 4 {
+			if expectedBounds.Dx() != 5*cellW || expectedBounds.Dy() != 4*cellH {
 				t.Fatalf("unexpected cropped bounds: %v", expectedBounds)
 			}
 			if len(ir.undoState) != 1 || ir.totalUndoStates != 1 {

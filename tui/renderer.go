@@ -172,8 +172,8 @@ func (ir *ImageRenderer) MapToImage(xCell, yCell int) (int, int) {
 	}
 	relX := xCell - ir.offsetXCells
 	relY := yCell - ir.offsetYCells
-	ix := int(float64(relX) / ir.scaleFactor)
-	iy := int(float64(relY) / ir.scaleFactor)
+	ix := int(float64(relX*cellW) / ir.scaleFactor)
+	iy := int(float64(relY*cellH) / ir.scaleFactor)
 	if ix >= ir.img.Bounds().Dx() || iy >= ir.img.Bounds().Dy() {
 		return -1, -1
 	}
