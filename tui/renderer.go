@@ -106,10 +106,11 @@ func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDo
 			more = 0
 		}
 		if off == 0 {
+			// Keep Kitty from moving the cursor and scrolling tcell's UI.
 			if scaleDown {
-				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
+				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
 			} else {
-				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,m=%d;%s\x1b\\", more, data[off:end])
+				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,m=%d;%s\x1b\\", more, data[off:end])
 			}
 		} else {
 			fmt.Fprintf(os.Stdout, "\x1b_Gm=%d;%s\x1b\\", more, data[off:end])
