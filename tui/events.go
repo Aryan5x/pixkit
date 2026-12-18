@@ -67,7 +67,7 @@ func (ir *ImageRenderer) handleEvent(event tcell.Event) bool {
 						}
 					}
 				}
-				if !clickedWidget {
+				if !clickedWidget && (crop.CropMode || ev.Modifiers()&tcell.ModCtrl != 0) {
 					if ix, iy := ir.MapToImage(x, y); ix >= 0 && iy >= 0 {
 						pt := image.Pt(ir.img.Bounds().Min.X+ix, ir.img.Bounds().Min.Y+iy)
 						ir.selecting = true
@@ -100,6 +100,12 @@ func (ir *ImageRenderer) handleEvent(event tcell.Event) bool {
 		}
 
 		ix, iy := ir.MapToImage(x, y)
+		wantCrosshair := !ir.selecting && ix >= 0 && iy >= 0 && (crop.CropMode || ev.Modifiers()&tcell.ModCtrl != 0)
+		if wantCrosshair != ir.showCrosshair || (wantCrosshair && ir.crosshairCell != image.Pt(x, y)) {
+			ir.showCrosshair = wantCrosshair
+			ir.crosshairCell = image.Pt(x, y)
+			ir.redrawOverlay()
+		}
 		w, h := ir.termWidth, ir.termHeight-1
 		style := tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorBlack)
 		for col := 0; col < w; col++ {

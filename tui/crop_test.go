@@ -40,8 +40,8 @@ func newTestRenderer(t *testing.T, imgW, imgH, termW, termH int) (*ImageRenderer
 }
 
 func dragMouse(ir *ImageRenderer, start, end image.Point) {
-	ir.handleEvent(tcell.NewEventMouse(start.X, start.Y, tcell.Button1, tcell.ModNone))
-	ir.handleEvent(tcell.NewEventMouse(end.X, end.Y, tcell.Button1, tcell.ModNone))
+	ir.handleEvent(tcell.NewEventMouse(start.X, start.Y, tcell.Button1, tcell.ModCtrl))
+	ir.handleEvent(tcell.NewEventMouse(end.X, end.Y, tcell.Button1, tcell.ModCtrl))
 	ir.handleEvent(tcell.NewEventMouse(end.X, end.Y, tcell.ButtonNone, tcell.ModNone))
 }
 
@@ -67,8 +67,8 @@ func TestCropSelectionDirectionsAndUndoRedo(t *testing.T) {
 			p1 := image.Pt(ir.offsetXCells+dir.dx1, ir.offsetYCells+dir.dy1)
 			p2 := image.Pt(ir.offsetXCells+dir.dx2, ir.offsetYCells+dir.dy2)
 
-			ir.handleEvent(tcell.NewEventMouse(p1.X, p1.Y, tcell.Button1, tcell.ModNone))
-			ir.handleEvent(tcell.NewEventMouse(p2.X, p2.Y, tcell.Button1, tcell.ModNone))
+			ir.handleEvent(tcell.NewEventMouse(p1.X, p1.Y, tcell.Button1, tcell.ModCtrl))
+			ir.handleEvent(tcell.NewEventMouse(p2.X, p2.Y, tcell.Button1, tcell.ModCtrl))
 			if !ir.selecting {
 				t.Fatalf("expected selecting=true during drag")
 			}

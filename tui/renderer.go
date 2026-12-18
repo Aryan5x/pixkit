@@ -12,6 +12,7 @@ import (
 
 	"github.com/Karvy-Singh/pixkit/tools"
 	_ "github.com/Karvy-Singh/pixkit/tools/brightness"
+	_ "github.com/Karvy-Singh/pixkit/tools/crop"
 	_ "github.com/Karvy-Singh/pixkit/tools/filters"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
 	_ "github.com/Karvy-Singh/pixkit/tools/saturation"
@@ -43,6 +44,8 @@ type ImageRenderer struct {
 	selecting                  bool
 	selStartCell, selEndCell   image.Point
 	selStartImg, selEndImg     image.Point
+	showCrosshair              bool
+	crosshairCell              image.Point
 }
 
 func (ir *ImageRenderer) Encoder(img image.Image) error {
@@ -226,15 +229,20 @@ func (ir *ImageRenderer) selectionToImagePoint(xCell, yCell int) (image.Point, b
 }
 
 func (ir *ImageRenderer) drawSelectionOutline() {
-	if !ir.selecting || ir.screen == nil {
+	if ir.screen == nil {
+		return
+	}
+	style := tcell.StyleDefault.Foreground(tcell.ColorYellow)
+	if !ir.selecting {
+		if ir.showCrosshair {
+			ir.screen.SetContent(ir.crosshairCell.X, ir.crosshairCell.Y, '+', nil, style)
+		}
 		return
 	}
 	minX := min(ir.selStartCell.X, ir.selEndCell.X)
 	maxX := max(ir.selStartCell.X, ir.selEndCell.X)
 	minY := min(ir.selStartCell.Y, ir.selEndCell.Y)
 	maxY := max(ir.selStartCell.Y, ir.selEndCell.Y)
-
-	style := tcell.StyleDefault.Foreground(tcell.ColorYellow)
 	if minX == maxX && minY == maxY {
 		ir.screen.SetContent(minX, minY, '+', nil, style)
 		return

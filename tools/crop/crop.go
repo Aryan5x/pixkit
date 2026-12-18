@@ -3,8 +3,24 @@ package crop
 import (
 	"image"
 
+	"github.com/Karvy-Singh/pixkit/tools"
 	"github.com/disintegration/imaging"
 )
+
+// CropMode tracks whether the toolbar Crop tool is currently toggled on.
+var CropMode bool
+
+func init() {
+	runes := []rune("[ Crop ]")
+	handlers := make([]func(image.Image) image.Image, len(runes))
+	for i := range handlers {
+		handlers[i] = func(_ image.Image) image.Image {
+			CropMode = !CropMode
+			return nil
+		}
+	}
+	tools.RegisterTool(&tools.Tool{Runes: runes, OnClickFuncs: handlers})
+}
 
 // NormalizeSelection converts two corner points into a canonical rectangle
 // clamped to bounds. Dragging in any direction produces the same rectangle.
