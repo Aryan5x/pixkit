@@ -122,7 +122,7 @@ func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDo
 
 func (ir *ImageRenderer) clearKittyImageAt(row, col int) {
 	fmt.Fprintf(os.Stdout, "\x1b[%d;%dH", row, col)
-	fmt.Fprintf(os.Stdout, "\x1b_Ga=d,d=a\x1b\\")
+	fmt.Fprintf(os.Stdout, "\x1b_Ga=d,d=c\x1b\\")
 }
 
 func (ir *ImageRenderer) Resize() {
