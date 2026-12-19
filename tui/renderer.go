@@ -115,9 +115,9 @@ func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDo
 		if off == 0 {
 			// Keep Kitty from moving the cursor and scrolling tcell's UI.
 			if scaleDown {
-				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,c=%d,r=%d,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
+				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,c=%d,r=%d,z=-1,m=%d;%s\x1b\\", cellsX, cellsY, more, data[off:end])
 			} else {
-				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,m=%d;%s\x1b\\", more, data[off:end])
+				fmt.Fprintf(os.Stdout, "\x1b_Ga=T,f=100,C=1,z=-1,m=%d;%s\x1b\\", more, data[off:end])
 			}
 		} else {
 			fmt.Fprintf(os.Stdout, "\x1b_Gm=%d;%s\x1b\\", more, data[off:end])
@@ -145,8 +145,8 @@ func (ir *ImageRenderer) Resize() {
 	nativeCellsH := ih / cellH
 
 	if nativeCellsW > ir.usableWidth || nativeCellsH > ir.termHeight {
-		wRatio := float64(ir.termHeight*cellW) / float64(iw)
-		hRatio := float64(ir.usableWidth*cellH) / float64(ih)
+		wRatio := float64(ir.usableWidth*cellW) / float64(iw)
+		hRatio := float64(ir.termHeight*cellH) / float64(ih)
 		scale := math.Min(wRatio, hRatio)
 		if scale <= 0 {
 			scale = 1
@@ -266,6 +266,7 @@ func (ir *ImageRenderer) drawSelectionOutline() {
 }
 
 func (ir *ImageRenderer) Draw() {
+	ir.clearKittyImageAt(ir.offsetYCells, ir.offsetXCells)
 	ir.screen.Clear()
 	LayoutWidgets(ir.screen)
 	for _, w := range tools.Widgets {
