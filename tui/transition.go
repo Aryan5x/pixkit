@@ -8,6 +8,16 @@ import (
 )
 
 func (ir *ImageRenderer) TransitionTo(img image.Image) error {
+	// A quarter turn (including undo/redo) leaves the old corners visible
+	// if we crossfade inside the previous rectangle.
+	before, after := ir.img.Bounds().Size(), img.Bounds().Size()
+	if before != after && before.X == after.Y && before.Y == after.X {
+		if err := ir.Encoder(img); err != nil {
+			return err
+		}
+		ir.clearKittyImageAt(ir.offsetYCells, ir.offsetXCells)
+		return nil
+	}
 	wpx := ir.cellsW * cellW
 	hpx := ir.cellsH * cellH
 	oldScaled := imaging.Resize(ir.img, wpx, hpx, imaging.Lanczos)

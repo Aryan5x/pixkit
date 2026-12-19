@@ -15,6 +15,7 @@ import (
 	_ "github.com/Karvy-Singh/pixkit/tools/filters"
 	_ "github.com/Karvy-Singh/pixkit/tools/grayscale"
 	_ "github.com/Karvy-Singh/pixkit/tools/saturation"
+	_ "github.com/Karvy-Singh/pixkit/tools/transform"
 	"github.com/disintegration/imaging"
 	"github.com/gdamore/tcell/v2"
 	_ "golang.org/x/image/webp"
@@ -121,7 +122,7 @@ func (ir *ImageRenderer) drawKittyImageFit(row, col, cellsX, cellsY int, scaleDo
 
 func (ir *ImageRenderer) clearKittyImageAt(row, col int) {
 	fmt.Fprintf(os.Stdout, "\x1b[%d;%dH", row, col)
-	fmt.Fprintf(os.Stdout, "\x1b_Ga=d,d=a\x1b\\")
+	fmt.Fprintf(os.Stdout, "\x1b_Ga=d,d=c\x1b\\")
 }
 
 func (ir *ImageRenderer) Resize() {
